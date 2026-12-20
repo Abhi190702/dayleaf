@@ -29,6 +29,43 @@ Journal sample() {
 
 void main() {
   test(
+    'remembered facts survive local encryption and validate types',
+    () async {
+      final key = await cipher.newSecretKey();
+      final d = sample().data;
+      d['preferences'].add('short answers');
+      expect((await openBox(await seal(d, key), key))['preferences'], [
+        'short answers',
+      ]);
+      d['preferences'].add(42);
+      await expectLater(
+        openBox(await seal(d, key), key),
+        throwsFormatException,
+      );
+    },
+  );
+  test(
+    'general references survive adding a label but revoked facts cannot return',
+    () {
+      final facts = contextChoices(sample());
+      final history = {
+        'messages': [
+          {'context': '[]', 'text': 'What is niacinamide?', 'role': 'user'},
+        ],
+      };
+      expect(historyFor(history, facts), hasLength(1));
+    },
+  );
+  test('bottle changes affect only future occurrences', () {
+    final j = sample(), steps = j.propose();
+    j.approve(steps, j.today);
+    j.record(steps.first, j.today, 'Done');
+    j.products.first['name'] = 'Updated';
+    expect(j.scheduled(j.today).first['bottle'], 'Cloud wash');
+    expect(j.scheduled('2026-12-22').first['bottle'], 'Updated');
+  });
+
+  test(
     'one-off reminders stop after completion, pause and department disable',
     () {
       final j = sample(), step = sample().propose().last;
@@ -168,15 +205,15 @@ void main() {
     'portable backup authenticates before restore',
     () async {
       final j = sample();
-      j.products.first['photo'] = 'private';
+      j.products.first['photo'] = 'cHJpdmF0ZQ==';
       final bytes = await backup(j.data, 'a long test password');
       await expectLater(
         restore(bytes, 'incorrect password'),
         throwsA(anything),
       );
-      expect(j.products.first['photo'], 'private');
+      expect(j.products.first['photo'], 'cHJpdmF0ZQ==');
       final copy = await restore(bytes, 'a long test password');
-      expect(copy['products'][0]['photo'], 'private');
+      expect(copy['products'][0]['photo'], 'cHJpdmF0ZQ==');
     },
     timeout: const Timeout(Duration(minutes: 4)),
   );

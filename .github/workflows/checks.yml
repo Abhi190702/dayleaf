@@ -24,6 +24,8 @@ jobs:
       - run: npx prettier --check src test
       - run: npm run check
       - run: npm test
+      - run: python scripts/check_migration.py
+        working-directory: .
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

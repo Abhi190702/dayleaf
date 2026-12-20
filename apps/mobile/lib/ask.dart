@@ -65,7 +65,13 @@ List<RowData> historyFor(RowData? thread, List<RowData> approved) {
         m['text'].length > 3000) {
       break;
     }
-    if (m['context'] != null && m['context'] != jsonEncode(approved)) break;
+    final prior = rows(jsonDecode(m['context'] ?? '[]'));
+    if (prior.any(
+      (fact) =>
+          !approved.any((current) => jsonEncode(current) == jsonEncode(fact)),
+    )) {
+      break;
+    }
     result.insert(0, {'role': m['role'], 'text': m['text']});
   }
   while (result.isNotEmpty && result.first['role'] != 'user') {
@@ -774,6 +780,23 @@ extension _Ask on _App {
             ),
           Row(
             children: [
+              if (!sending)
+                iconBtn(
+                  'Scan printed text',
+                  Icons.document_scanner_outlined,
+                  () async {
+                    final scanned = await scan('label');
+                    if (scanned != null &&
+                        await confirm(
+                          'Review on-device text',
+                          scanned,
+                          yes: 'Insert text',
+                        )) {
+                      composer.text = '${composer.text}\n$scanned'.trim();
+                      redraw();
+                    }
+                  },
+                ),
               Expanded(
                 child: TextField(
                   controller: composer,

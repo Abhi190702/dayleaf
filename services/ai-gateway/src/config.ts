@@ -60,6 +60,7 @@ export function routes(c: Config) {
     openai: live && c.ENABLE_OPENAI && c.OPENAI_API_KEY ? c.OPENAI_MODEL : null,
     gemini:
       live &&
+      c.REGISTRATION === "invite" &&
       c.ENABLE_GEMINI &&
       c.GEMINI_ELIGIBLE_PAID_DEPLOYMENT &&
       c.GEMINI_API_KEY

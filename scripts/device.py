@@ -1,4 +1,4 @@
-"""Run only against a fresh disposable emulator. Never resets an existing install."""
+"""Install the actual APK into a fresh, disposable Android emulator and check offline use."""
 import re
 import subprocess
 import sys
@@ -9,49 +9,96 @@ package = "app.dayleaf.dayleaf.dev"
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", *args], text=True, encoding="utf8", errors="replace")
+    return subprocess.check_output(
+        ["adb", *args], text=True, encoding="utf8", errors="replace", timeout=300
+    )
 
 
-def locate(label, tap=True):
-    for _ in range(16):
-        try:
-            raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
-            tree = xml.fromstring(raw[raw.index("<?xml"):raw.index("</hierarchy>")+12])
-            for node in tree.iter("node"):
-                if label in (node.get("content-desc") or node.get("text") or ""):
-                    x, y, r, b = map(int, re.findall(r"\d+", node.get("bounds")))
-                    if tap:
-                        adb("shell", "input", "tap", str((r+x)//2), str((b+y)//2))
-                        time.sleep(.75)
-                    return
-        except (ValueError, xml.ParseError):
-            pass
-        time.sleep(.75)
-    raise RuntimeError("Missing control " + label)
+def shell(*args):
+    return adb("shell", *args)
 
 
-assert adb("shell", "getprop", "ro.kernel.qemu").strip() == "1"
-assert package not in adb("shell", "pm", "list", "packages", package)
-assert "Success" in adb("install", sys.argv[1])
-adb("shell", "svc", "wifi", "disable")
-adb("shell", "svc", "data", "disable")
-start = ("shell","am","start","-n",package+"/app.dayleaf.dayleaf.MainActivity")
-adb(*start)
-locate("Use on this phone")
-locate("Skin")
-locate("Skip setup")
-locate("Build my routine")
-locate("Gentle cleanse")
-adb("shell","input","keyevent","4")
-for _ in range(3):
-    adb("shell","input","swipe","500","1450","500","350","350")
-locate("Use this plan")
-locate("Today", False)
-locate("Care")
-locate("Edit routine", False)
-adb("shell","am","force-stop",package)
-adb(*start)
-locate("Today", False)
-locate("Care")
-locate("Edit routine", False)
-print("Offline profile, plan editor and restart passed.")
+def nodes():
+    path = "/sdcard/dayleaf-check.xml"
+    try:
+        result = shell("uiautomator", "dump", path)
+    except subprocess.CalledProcessError:
+        return []
+    if "dumped to" not in result:
+        return []
+    raw = adb("exec-out", "cat", path)
+    shell("rm", "-f", path)
+    try:
+        root = xml.fromstring(raw[raw.index("<?xml"):raw.index("</hierarchy>")+12])
+    except (ValueError, xml.ParseError):
+        return []
+    return [
+        (n.get("content-desc") or n.get("text") or "", n.get("bounds"))
+        for n in root.iter("node") if n.get("package") == package
+    ]
+
+
+def locate(label, tap=True, scroll=False):
+    for attempt in range(18):
+        controls = nodes()
+        for text, bounds in controls:
+            if not any(line.strip().startswith(label) for line in text.splitlines()):
+                continue
+            x, y, r, b = map(int, re.findall(r"\d+", bounds))
+            if tap:
+                shell("input", "tap", str((r+x)//2), str((b+y)//2))
+                time.sleep(1)
+            print("Tapped" if tap else "Found", label, flush=True)
+            return
+        if scroll and controls and attempt > 0:
+            shell("input", "swipe", "360", "1200", "360", "440", "420")
+        time.sleep(1)
+    raise RuntimeError(f"Missing control {label}. Found {len(controls)} app nodes.")
+
+
+def run():
+    if shell("getprop", "ro.kernel.qemu").strip() != "1":
+        raise RuntimeError("Require a disposable Android emulator")
+    if package in shell("pm", "list", "packages", package):
+        raise RuntimeError("Use a fresh test emulator")
+    if "Success" not in adb("install", sys.argv[1]):
+        raise RuntimeError("APK install failed")
+    print("Installed test APK", flush=True)
+    shell("settings", "put", "system", "screen_off_timeout", "1200000")
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    shell("wm", "size", "720x1600")
+    shell("wm", "density", "280")
+    shell("svc", "wifi", "disable")
+    shell("svc", "data", "disable")
+    start = ("am", "start", "-W", "-n", package+"/app.dayleaf.dayleaf.MainActivity")
+    shell(*start)
+    time.sleep(5)
+    locate("Use on this phone", scroll=True)
+    locate("Skin", scroll=True)
+    locate("Skip setup")
+    locate("Build my routine", scroll=True)
+    locate("Gentle cleanse", scroll=True)
+    locate("Edit step", False)
+    shell("input", "keyevent", "4")
+    time.sleep(1)
+    locate("Use this plan", scroll=True)
+    locate("Today", False)
+    locate("Morning", scroll=True)
+    locate("Gentle cleanse")
+    locate("1 / 3", False)
+    time.sleep(3)
+    locate("Care")
+    locate("Edit routine", False, scroll=True)
+    shell("am", "force-stop", package)
+    shell(*start)
+    locate("Today", False)
+    locate("Morning", scroll=True)
+    locate("1 / 3", False)
+    locate("Care")
+    locate("Edit routine", False, scroll=True)
+    print("Offline profile, routine editing, completion and restart passed.")
+
+
+if __name__ == "__main__":
+    run()

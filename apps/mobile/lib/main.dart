@@ -338,6 +338,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
       period = '',
       nano = 'Check availability';
   int span = 7;
+  DateTime? endOfReview;
   String? dept, focusProduct;
   final refresh = ValueNotifier(0);
   final composer = TextEditingController();
@@ -520,6 +521,8 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     query = '';
     dept = null;
     focusProduct = null;
+    endOfReview = null;
+    span = 7;
     locked = false;
     tab = 0;
     uid = 'guest';

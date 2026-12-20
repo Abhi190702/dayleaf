@@ -25,16 +25,55 @@ Future<RowData> openBox(List<int> bytes, SecretKey key) async {
       value['meals'] is! Map) {
     throw const FormatException();
   }
-  for (final name in [
-    'products',
-    'logs',
-    'plans',
-    'threads',
-    'recipes',
-    'preferences',
-  ]) {
+  for (final name in ['products', 'logs', 'plans', 'threads', 'recipes']) {
     if (value[name] is! List) throw const FormatException();
     rows(value[name]);
+  }
+  if (value['preferences'] is! List ||
+      value['preferences'].any((x) => x is! String)) {
+    throw const FormatException();
+  }
+  final profile = value['profile'];
+  for (final field in ['days', 'wash', 'modules']) {
+    if (profile[field] is! List || profile[field].any((x) => x is! String)) {
+      throw const FormatException();
+    }
+  }
+  for (final r in [...rows(value['products']), ...rows(value['logs'])]) {
+    if (r['id'] is! String) throw const FormatException();
+    if (r['photo'] != null) base64Decode(r['photo']);
+  }
+  for (final r in rows(value['products'])) {
+    if (r['name'] is! String ||
+        r['name'].isEmpty ||
+        !roles.contains(r['role'])) {
+      throw const FormatException();
+    }
+  }
+  for (final plan in rows(value['plans'])) {
+    DateTime.parse(plan['from']);
+    if (plan['steps'] is! List) throw const FormatException();
+    for (final s in rows(plan['steps'])) {
+      if (!periods.contains(s['slot']) ||
+          s['id'] is! String ||
+          s['name'] is! String ||
+          int.parse(s['minutes']) < 1) {
+        throw const FormatException();
+      }
+    }
+  }
+  for (final e in value['events'].values) {
+    if (e['snapshot'] is! Map || e['step'] is! String) {
+      throw const FormatException();
+    }
+    DateTime.parse(e['date']);
+  }
+  for (final m in rows(value['threads'])) {
+    if (m['messages'] is! List) throw const FormatException();
+    for (final message in rows(m['messages'])) {
+      if (message['text'] is! String) throw const FormatException();
+      rows(jsonDecode(message['context'] ?? '[]'));
+    }
   }
   return value;
 }

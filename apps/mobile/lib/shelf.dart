@@ -288,8 +288,9 @@ extension _Shelf on _App {
             list.add(v);
           }
           await save();
+          alarms();
           back();
-          toast('Saved to Shelf');
+          if (data['ready'] == true) toast('Saved to Shelf');
         }),
       ],
     );
@@ -340,6 +341,14 @@ extension _Shelf on _App {
           if (r[k] != null) Text('$k · ${r[k]}'),
         if (r['state'] == 'Owned') ...[
           button('Record use', () async {
+            if (issue != null &&
+                !await confirm(
+                  'Record a past use?',
+                  '$issue. Log only a use that already happened. This does not recommend using it again.',
+                  yes: 'Log use',
+                )) {
+              return;
+            }
             num? amount;
             if (dose != null) {
               amount = number(
@@ -449,8 +458,10 @@ extension _Shelf on _App {
         j.today,
         'Done',
         amount: amount,
+        manual: true,
       );
       save();
+      alarms();
     } on StateError catch (e) {
       toast(e.message);
     }

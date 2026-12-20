@@ -29,12 +29,21 @@ android {
         versionName = flutter.versionName
     }
 
+    val ownerStore = System.getenv("DAYLEAF_KEYSTORE")
+    if (!ownerStore.isNullOrBlank()) {
+        signingConfigs {
+            create("owner") {
+                storeFile = file(ownerStore)
+                storePassword = requireNotNull(System.getenv("DAYLEAF_STORE_PASSWORD"))
+                keyAlias = requireNotNull(System.getenv("DAYLEAF_KEY_ALIAS"))
+                keyPassword = requireNotNull(System.getenv("DAYLEAF_KEY_PASSWORD"))
+            }
+        }
+    }
     buildTypes {
         debug { applicationIdSuffix = ".dev" }
         release {
-
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (!ownerStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("owner")
         }
     }
 }

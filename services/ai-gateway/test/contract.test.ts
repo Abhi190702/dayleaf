@@ -37,6 +37,18 @@ for (const provider of ["openai", "gemini"])
       );
     assert.equal(routes(c)[provider as "openai" | "gemini"], null);
   });
+test("Gemini stays disabled in open registration", () => {
+  const config = configSchema.parse({
+    ...c,
+    PAUSED: "false",
+    ENABLE_OPENAI: "false",
+    ENABLE_GEMINI: "true",
+    REGISTRATION: "open",
+    GEMINI_ELIGIBLE_PAID_DEPLOYMENT: "true",
+    GEMINI_API_KEY: "invalid",
+  });
+  assert.equal(routes(config).gemini, null);
+});
 test("invitations are single use and bound to an identity", () => {
   const db = new Store(c),
     code = db.invite(),

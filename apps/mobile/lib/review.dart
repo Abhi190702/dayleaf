@@ -101,6 +101,7 @@ extension _Review on _App {
           }
           back();
           save();
+          alarms();
         }),
         if (original != null)
           button('Delete entry', () async {
@@ -140,20 +141,43 @@ extension _Review on _App {
       ),
   ];
   Widget progress() {
-    final since = day(offset(j.now(), 1 - span));
-    final report = j.summary(span, dept: dept);
+    final end = endOfReview ?? j.now();
+    final since = day(offset(end, 1 - span));
+    final report = j.summary(span, dept: dept, end: end);
+    final entries = j.logs.where(
+      (r) =>
+          j.enabled.contains(r['dept']) &&
+          (dept == null || r['dept'] == dept) &&
+          r['date'].compareTo(since) >= 0 &&
+          r['date'].compareTo(day(end)) <= 0,
+    );
+    final last = j.summary(span, dept: dept, end: offset(end, -span));
+    final recentCosts = j.products.where(
+      (r) =>
+          r['state'] != 'Wish list' &&
+          r['bought'] != null &&
+          r['bought'].compareTo(since) >= 0 &&
+          r['bought'].compareTo(day(end)) <= 0 &&
+          (dept == null || roleDept(r['role']) == dept) &&
+          number(r['cost']) != null,
+    );
+    final String reviewKey = '$since/${day(end)}';
+    final review = j.data['reviews']?[reviewKey];
+    num sum(String key) =>
+        entries.fold<num>(0, (a, r) => a + (number(r[key]) ?? 0));
     final photos =
         j.logs
             .where(
               (r) =>
                   r['photo'] != null &&
+                  r['date'].compareTo(day(end)) <= 0 &&
                   r['date'].compareTo(since) >= 0 &&
                   (dept == null || dept == r['dept']) &&
                   j.enabled.contains(r['dept']),
             )
             .toList()
           ..sort((a, b) => a['date'].compareTo(b['date']));
-    final days = List.generate(span, (i) => day(offset(j.now(), 1 - span + i)));
+    final days = List.generate(span, (i) => day(offset(end, 1 - span + i)));
     return screen('Progress', [
       Wrap(
         spacing: 8,
@@ -161,12 +185,37 @@ extension _Review on _App {
           for (final n in [7, 30, 90])
             ChoiceChip(
               label: Text('$n days'),
-              selected: n == span,
+              selected: endOfReview == null && n == span,
               onSelected: (_) {
                 span = n;
+                endOfReview = null;
                 redraw();
               },
             ),
+          ActionChip(
+            label: const Text('Dates'),
+            avatar: const Icon(Icons.date_range_outlined, size: 18),
+            onPressed: () async {
+              final range = await showDateRangePicker(
+                context: nav.currentContext!,
+                firstDate: DateTime(2000),
+                lastDate: j.now(),
+                initialDateRange: DateTimeRange(
+                  start: offset(end, 1 - span),
+                  end: end,
+                ),
+              );
+              if (range == null) return;
+              final count = apart(range.end, range.start) + 1;
+              if (count > 90) {
+                toast('Choose up to 90 days.');
+                return;
+              }
+              span = count;
+              endOfReview = range.end;
+              redraw();
+            },
+          ),
         ],
       ),
       SingleChildScrollView(
@@ -218,7 +267,7 @@ extension _Review on _App {
                         switchTo(0);
                       },
                       child: Container(
-                        width: 40,
+                        width: 48,
                         height: 48,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
@@ -247,7 +296,7 @@ extension _Review on _App {
         ),
         small,
         caption(
-          '$since to ${j.today} · tap a date for Today. A dash means no due steps.',
+          '$since to ${day(end)} · tap a date for Today. A dash means no due steps.',
         ),
       ], tinted: true),
       heading(span == 7 ? 'Your week' : 'Your review'),
@@ -256,6 +305,59 @@ extension _Review on _App {
             ? 'No comfort check-ins yet. Missing days are unknown.'
             : '${report["uncomfortable"]} uncomfortable out of ${report["checkIns"]} check-ins. Timing alone cannot show a cause.',
       ),
+      if (last['checkIns'] > 0 && report['checkIns'] > 0)
+        caption(
+          'Previous $span days · ${last["uncomfortable"]} uncomfortable out of ${last["checkIns"]}. Compare the number of observations too.',
+        ),
+      if (recentCosts.isNotEmpty)
+        caption(
+          '$currency ${fmt(recentCosts.fold<num>(0, (n, r) => n + number(r["cost"])!))} across ${recentCosts.length} priced purchases',
+        ),
+      if (entries.any((r) => r['ml'] != null))
+        caption(
+          '${fmt(sum("ml"))} ml recorded · ${entries.where((r) => r["ml"] != null).map((r) => r["date"]).toSet().length} days',
+        ),
+      if (entries.any((r) => r['meal'] != null))
+        caption(
+          '${entries.where((r) => r["meal"] != null).length} meals logged',
+        ),
+      if (entries.any((r) => r['sleepMinutes'] != null))
+        caption(
+          '${fmt(sum("sleepMinutes") / 60 / entries.where((r) => r["sleepMinutes"] != null).length)} h average per logged sleep',
+        ),
+      if (entries.any((r) => r['duration'] != null))
+        caption('${fmt(sum("duration"))} min of logged activity and habits'),
+      if (span == 7)
+        tile(
+          review == null ? 'Reflect on this week' : 'Edit your reflection',
+          review?['next'] ?? 'What worked? What would you change?',
+          Icons.edit_note,
+          () {
+            final draft = review == null ? <String, dynamic>{} : copy(review);
+            page(
+              'Weekly reflection',
+              (_) => [
+                caption(
+                  '$since to ${day(end)} · ${report["done"]} completed steps',
+                ),
+                field(draft, 'worked', 'What worked for you?', lines: 2),
+                field(draft, 'hard', 'What felt difficult?', lines: 2),
+                field(draft, 'next', 'One change for next week', lines: 2),
+                button('Save reflection', () {
+                  (data['reviews'] ??= <String, dynamic>{})[reviewKey] = draft;
+                  save();
+                  back();
+                }),
+                if (review != null)
+                  button('Delete reflection', () {
+                    data['reviews'].remove(reviewKey);
+                    save();
+                    back();
+                  }, secondary: true),
+              ],
+            );
+          },
+        ),
       if (report['uncomfortable'] > 0)
         panel([
           const Text('Review discomfort before adding products.'),
@@ -308,6 +410,16 @@ extension _Review on _App {
           ),
         ),
       for (final d in days.reversed) ...[
+        for (final r in j.products.where(
+          (r) =>
+              (focusProduct == null || r['id'] == focusProduct) &&
+              (dept == null || roleDept(r['role']) == dept) &&
+              (r['created'] == d ||
+                  r['updated'] == d && r['state'] == 'Paused'),
+        ))
+          caption(
+            '$d · ${titleOf(r)} ${r["state"] == "Paused" && r["updated"] == d ? "paused" : "added"}',
+          ),
         for (final e in j.events.values.where(
           (e) =>
               e['date'] == d &&

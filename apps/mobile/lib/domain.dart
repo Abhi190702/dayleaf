@@ -321,6 +321,15 @@ class Journal {
         });
       }
     }
+    if (date.compareTo(today) >= 0) {
+      for (int i = 0; i < result.length; i++) {
+        final current = product(result[i]['item']);
+        if (current != null &&
+            !events.containsKey('$date/${result[i]["id"]}')) {
+          result[i] = {...result[i], 'bottle': titleOf(current)};
+        }
+      }
+    }
     return result;
   }
 
@@ -352,10 +361,17 @@ class Journal {
       bool wash = false,
     }) {
       final used = steps
-          .where((s) => s['slot'] == slot && s['paused'] != true)
+          .where(
+            (s) =>
+                s['slot'] == slot &&
+                s['paused'] != true &&
+                enabled.contains(s['dept']),
+          )
           .fold<int>(0, (n, s) => n + int.parse(s['minutes']));
       if (used + minutes > (cap ?? int.tryParse(p[slot] ?? '') ?? 5) ||
-          steps.any((s) => s['name'] == name && s['slot'] == slot)) {
+          steps.any(
+            (s) => s['dept'] == dept && s['name'] == name && s['slot'] == slot,
+          )) {
         return;
       }
       final item = role == null || recent.contains(dept)
@@ -365,7 +381,9 @@ class Journal {
               from,
             ).where((r) => r['slot'] == null || r['slot'] == slot).firstOrNull;
       final previous = old
-          .where((s) => s['name'] == name && s['slot'] == slot)
+          .where(
+            (s) => s['dept'] == dept && s['name'] == name && s['slot'] == slot,
+          )
           .firstOrNull;
       final days = wash ? p['wash'] : p['days'];
       if (days.isEmpty) return;
@@ -423,7 +441,12 @@ class Journal {
         case 'Activity':
           add(d, 'Movement break', 2, 'Midday');
         default:
-          add(d, p['habit'] ?? 'Take a moment', 1, 'Morning');
+          add(
+            d,
+            d == 'Habits' ? p['habit'] ?? 'Take a moment' : d,
+            1,
+            'Morning',
+          );
       }
     }
     return steps;
@@ -435,13 +458,17 @@ class Journal {
     String status, {
     String? target,
     num? amount,
+    bool manual = false,
   }) {
     final key = '$date/${s["id"]}';
     if (events[key]?['status'] == status) return;
     final item = product(s['item']);
     if (status == 'Done' &&
         s['item'] != null &&
-        (item == null || blocked(item, date, suggest: false) != null)) {
+        (item == null ||
+            item['state'] != 'Owned' ||
+            left(item) == 0 ||
+            (!manual && blocked(item, date, suggest: false) != null))) {
       throw StateError('Check availability, expiry and label first.');
     }
     final dose = amount ?? number(item?['dose']);
