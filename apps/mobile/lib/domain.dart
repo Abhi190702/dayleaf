@@ -118,6 +118,58 @@ String titleOf(RowData r) => [
   r['variant'],
 ].whereType<String>().where((e) => e.isNotEmpty).join(' ');
 
+Set<String> reminderTimes(Journal j) {
+  final result = <String>{};
+  final alerts = List<String>.from(j.data['alerts'] ?? []);
+  void add(DateTime d, int h, [int m = 0]) {
+    if (h >= 7 &&
+        h < 22 &&
+        DateTime(d.year, d.month, d.day, h, m).isAfter(j.now())) {
+      result.add('${d.year}:${d.month}:${d.day}:$h:$m');
+    }
+  }
+
+  for (var i = 0; i < 28; i++) {
+    final d = offset(j.now(), i), date = day(d);
+    for (final step in j.scheduled(date)) {
+      final event = j.events['$date/${step["id"]}'];
+      if (event?['status'] == 'Snooze') {
+        final at = DateTime.parse(event['target']);
+        add(at, at.hour, at.minute);
+        continue;
+      }
+      if (event != null) continue;
+      final h =
+          int.tryParse(j.data['hour${step["slot"]}'] ?? '') ??
+          [8, 13, 20][periods.indexOf(step['slot'])];
+      add(d, h);
+    }
+    if (alerts.contains('Check-in') &&
+        j.enabled.isNotEmpty &&
+        !j.logs.any((e) => e['date'] == date)) {
+      add(d, 20);
+    }
+    if (alerts.contains('Hydration') && j.enabled.contains('Water')) add(d, 14);
+    if (alerts.contains('Meals') && j.enabled.contains('Food')) {
+      for (final slot in {'Breakfast': 8, 'Lunch': 13, 'Dinner': 19}.entries) {
+        if (j.data['meals']['$date ${slot.key}'] != null) add(d, slot.value);
+      }
+    }
+    if (alerts.contains('Refill & expiry') &&
+        j.products.any(
+          (r) =>
+              r['state'] == 'Owned' &&
+              j.enabled.contains(roleDept(r['role'])) &&
+              ((i % 7 == 0 && (j.left(r) ?? 1e10) <= (number(r['low']) ?? 0)) ||
+                  limit(r) == day(offset(d, 7)) ||
+                  limit(r) == date),
+        )) {
+      add(d, 18);
+    }
+  }
+  return result;
+}
+
 class Journal {
   Journal(this.data, {DateTime Function()? clock})
     : now = clock ?? DateTime.now;

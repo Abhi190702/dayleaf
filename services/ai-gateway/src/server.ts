@@ -116,14 +116,12 @@ export function create(c: Config) {
         try {
           store.reserve(uid, q.id, model);
         } catch (e) {
-          return rep
-            .code(429)
-            .send({
-              error:
-                e instanceof Error && e.message === "duplicate"
-                  ? "duplicate"
-                  : "quota",
-            });
+          return rep.code(429).send({
+            error:
+              e instanceof Error && e.message === "duplicate"
+                ? "duplicate"
+                : "quota",
+          });
         }
         const abort = new AbortController();
         active.set(uid, { id: q.id, abort });

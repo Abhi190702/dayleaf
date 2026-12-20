@@ -17,14 +17,16 @@ void main() {
         ).parent.parent.parent.parent.parent.parent.path;
     for (final font in {
       'Roboto': 'roboto-regular.ttf',
+      'DayleafBold': 'roboto-bold.ttf',
       'MaterialIcons': 'materialicons-regular.otf',
     }.entries) {
       final file = File(
         '$home/bin/cache/artifacts/material_fonts/${font.value}',
       );
       if (file.existsSync()) {
-        final loader = FontLoader(font.key)
-          ..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+        final loader = FontLoader(
+          font.key == 'DayleafBold' ? 'Roboto' : font.key,
+        )..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
         await loader.load();
       }
     }

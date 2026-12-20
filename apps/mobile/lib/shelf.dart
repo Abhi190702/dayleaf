@@ -555,7 +555,7 @@ extension _Shelf on _App {
     );
     return screen('Shelf', [
       caption(
-        '${j.products.length} items · $currency ${fmt(spending)} in dated purchases this month',
+        '${j.products.length} ${j.products.length == 1 ? 'item' : 'items'} · $currency ${fmt(spending)} spent this month',
       ),
       gap,
       TextField(

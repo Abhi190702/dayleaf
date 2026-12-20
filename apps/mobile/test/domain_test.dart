@@ -28,6 +28,31 @@ Journal sample() {
 }
 
 void main() {
+  test(
+    'one-off reminders stop after completion, pause and department disable',
+    () {
+      final j = sample(), step = sample().propose().last;
+      step['mode'] = 'Once';
+      step['slot'] = 'Evening';
+      step.remove('item');
+      j.approve([step], j.today);
+      expect(reminderTimes(j), {'2026:12:21:20:0'});
+      j.record(step, j.today, 'Done');
+      expect(reminderTimes(j), isEmpty);
+      j.undo('${j.today}/${step["id"]}');
+      j.p['modules'] = [];
+      expect(reminderTimes(j), isEmpty);
+      j.p['modules'] = ['Water', 'Skin'];
+      step['paused'] = true;
+      j.approve([step], j.today);
+      expect(reminderTimes(j), isEmpty);
+    },
+  );
+  test('identity only never grants plan use', () {
+    expect(allowedPlan(['openid', 'profile', 'email']), false);
+    expect(allowedPlan(['resource.invoke']), false);
+    expect(planApproved, false);
+  });
   test('one dose per occurrence and undo survives reopen', () {
     final j = sample(), s = j.propose().first, r = j.products.first;
     j.approve([s], j.today);

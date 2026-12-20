@@ -96,7 +96,6 @@ export async function* provider(
         systemInstruction: guidance,
         abortSignal: signal,
         maxOutputTokens: c.MAX_OUTPUT,
-        thinkingConfig: { thinkingBudget: 0 },
         tools: action
           ? [
               {

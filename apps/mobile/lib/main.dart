@@ -13,8 +13,11 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'domain.dart';
+import 'package:flutter_appauth/flutter_appauth.dart';
+import 'package:jose/jose.dart';
 import 'vault.dart';
 import 'library.dart';
+part 'plan_access.dart';
 part 'setup.dart';
 part 'shelf.dart';
 part 'care.dart';
@@ -57,12 +60,14 @@ ThemeData theme(bool dark) {
     scaffoldBackgroundColor: scheme.surface,
     textTheme: base.textTheme.copyWith(
       headlineLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 34,
         letterSpacing: -1.3,
         fontWeight: FontWeight.w600,
         color: scheme.onSurface,
       ),
       titleLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 21,
         fontWeight: FontWeight.w600,
         letterSpacing: -.5,
@@ -81,7 +86,11 @@ ThemeData theme(bool dark) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 54),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -620,6 +629,16 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
       scaffoldMessengerKey: messenger,
       debugShowCheckedModeBanner: false,
       title: 'Dayleaf',
+      highContrastTheme: theme(false).copyWith(
+        colorScheme: theme(
+          false,
+        ).colorScheme.copyWith(onSurface: Colors.black, outline: Colors.black),
+      ),
+      highContrastDarkTheme: theme(true).copyWith(
+        colorScheme: theme(
+          true,
+        ).colorScheme.copyWith(onSurface: Colors.white, outline: Colors.white),
+      ),
       theme: theme(false),
       darkTheme: theme(true),
       themeMode: dark == 'Dark'
@@ -696,5 +715,6 @@ class VaultForGuest {
   static Future<void> erase(Vault current) async {
     await current.db.delete('profiles', where: 'owner=?', whereArgs: ['guest']);
     await secure.delete(key: 'key.guest');
+    await PlanAccess('guest').forget();
   }
 }

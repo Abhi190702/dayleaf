@@ -99,12 +99,13 @@ extension _Care on _App {
         }, secondary: true),
         button('Use this plan', () {
           if (apply(work, start, base: base)) {
+            final applied = j.revision;
             back();
             if (initial) completeSetup();
             toast(
               'Plan saved',
               undo: () {
-                if (j.revision != base) apply(old, start);
+                if (j.revision == applied) apply(old, start, base: applied);
               },
             );
           }
@@ -363,6 +364,7 @@ extension _Care on _App {
     try {
       j.record(s, selected, status, amount: amount, target: target);
       save();
+      alarms();
     } on StateError catch (e) {
       toast(e.message);
     }
@@ -372,6 +374,7 @@ extension _Care on _App {
     try {
       j.undo(key);
       save();
+      alarms();
     } on StateError catch (e) {
       toast(e.message);
     }

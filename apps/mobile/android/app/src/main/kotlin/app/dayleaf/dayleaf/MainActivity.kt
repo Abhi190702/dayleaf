@@ -102,9 +102,11 @@ class Reminder : BroadcastReceiver() {
         private fun schedule(c:Context,v:String){
             val parts=v.split(":").map{it.toInt()}
             val time=Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY,parts[1]);set(Calendar.MINUTE,parts[2]);set(Calendar.SECOND,0)
-                while(get(Calendar.DAY_OF_WEEK)!=parts[0] || timeInMillis<=System.currentTimeMillis()+1000)add(Calendar.DATE,1)
+                if (parts.size != 5) return
+                clear()
+                set(parts[0],parts[1]-1,parts[2],parts[3],parts[4],0)
             }
+            if(time.timeInMillis<=System.currentTimeMillis()) return
             c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time.timeInMillis,intent(c,v))
         }
         fun replace(c:Context,times:Set<String>){
@@ -124,7 +126,6 @@ class Reminder : BroadcastReceiver() {
             val target=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
             val n=Notification.Builder(c,"care").setSmallIcon(R.drawable.leaf).setContentTitle("Dayleaf").setContentText("A moment for your day").setContentIntent(target).setAutoCancel(true).build()
             manager.notify(501,n)
-            schedule(c,action)
         }else times.forEach{schedule(c,it)}
     }
 }

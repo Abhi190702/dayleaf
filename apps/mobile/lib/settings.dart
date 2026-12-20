@@ -26,15 +26,7 @@ extension _Settings on _App {
     if (widget.fixture != null) return;
     final times = <String>{};
     if (data['remind'] == true) {
-      for (var i = 0; i < 7; i++) {
-        final d = offset(j.now(), i);
-        for (final step in j.scheduled(day(d))) {
-          final h =
-              int.tryParse(data['hour${step["slot"]}'] ?? '') ??
-              [8, 13, 20][periods.indexOf(step['slot'])];
-          if (h >= 7 && h < 22) times.add('${d.weekday % 7 + 1}:$h:0');
-        }
-      }
+      times.addAll(reminderTimes(j));
     }
     await device.invokeMethod('reminders', times.toList());
   }
@@ -198,6 +190,27 @@ extension _Settings on _App {
           await alarms();
         },
       ),
+      if (data['remind'] == true) ...[
+        options(
+          data,
+          'alerts',
+          'Also remind me about',
+          [
+            'Check-in',
+            'Refill & expiry',
+            if (j.enabled.contains('Food')) 'Meals',
+            if (j.enabled.contains('Water')) 'Hydration',
+          ],
+          () {
+            save();
+            alarms();
+          },
+          multi: true,
+        ),
+        caption(
+          'Quiet hours 22:00–07:00. Dayleaf refreshes the next four weeks on open.',
+        ),
+      ],
       if (data['remind'] == true)
         for (final s in periods)
           tile(

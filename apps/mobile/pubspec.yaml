@@ -46,6 +46,8 @@ dependencies:
   local_auth: ^3.0.4
   intl: ^0.20.3
   url_launcher: ^6.3.3
+  flutter_appauth: ^13.3.0
+  jose: ^0.3.8
 
 dev_dependencies:
   integration_test:

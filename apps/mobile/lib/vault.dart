@@ -53,6 +53,8 @@ Future<Uint8List> backup(
   final salt = cipher.newNonce();
   final d = copy(data)
     ..remove('gateway')
+    ..remove('route')
+    ..remove('activeThread')
     ..remove('lock')
     ..remove('lastSuccess');
   if (!media) {
@@ -75,6 +77,9 @@ Future<RowData> restore(Uint8List bytes, String password) async {
   );
 }
 
+const profileSql =
+    'CREATE TABLE profiles (owner TEXT NOT NULL, part INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(owner,part))';
+
 class Vault {
   final String uid;
   Vault(this.uid);
@@ -84,15 +89,24 @@ class Vault {
   Future<RowData?> load() async {
     db = await openDatabase(
       'dayleaf.sqlite',
-      version: 1,
-      onCreate: (db, _) => db.execute(
-        'CREATE TABLE profiles (owner TEXT PRIMARY KEY, payload BLOB NOT NULL)',
-      ),
+      version: 2,
+      onCreate: (db, _) => db.execute(profileSql),
+      onUpgrade: (db, oldVersion, _) async {
+        if (oldVersion == 1) {
+          await db.execute('ALTER TABLE profiles RENAME TO old_profiles');
+          await db.execute(profileSql);
+          await db.execute(
+            "WITH RECURSIVE slices(owner,part,n) AS (SELECT owner,0,length(payload) FROM old_profiles UNION ALL SELECT owner,part+1,n FROM slices WHERE (part+1)*262144<n) INSERT INTO profiles SELECT s.owner,s.part,substr(o.payload,s.part*262144+1,262144) FROM slices s JOIN old_profiles o ON s.owner=o.owner",
+          );
+          await db.execute('DROP TABLE old_profiles');
+        }
+      },
     );
     final existing = await db.query(
       'profiles',
       where: 'owner=?',
       whereArgs: [uid],
+      orderBy: 'part',
     );
     final material = await secure.read(key: 'key.$uid');
     if (material == null) {
@@ -107,7 +121,9 @@ class Vault {
     }
     return existing.isEmpty
         ? null
-        : openBox(existing.first['payload'] as Uint8List, key);
+        : openBox([
+            for (final row in existing) ...(row['payload'] as Uint8List),
+          ], key);
   }
 
   Future<void> save(RowData data) {
@@ -115,10 +131,17 @@ class Vault {
     final next = _writes.then((_) async {
       final bytes = await seal(snapshot, key);
       await db.transaction((tx) async {
-        await tx.insert('profiles', {
-          'owner': uid,
-          'payload': Uint8List.fromList(bytes),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await tx.delete('profiles', where: 'owner=?', whereArgs: [uid]);
+        const block = 262144;
+        for (int i = 0; i < bytes.length; i += block) {
+          await tx.insert('profiles', {
+            'owner': uid,
+            'part': i ~/ block,
+            'payload': Uint8List.fromList(
+              bytes.sublist(i, (i + block).clamp(0, bytes.length)),
+            ),
+          });
+        }
       });
     });
     _writes = next.catchError((Object _) {});
@@ -128,7 +151,7 @@ class Vault {
   Future<void> erase() async {
     await _writes;
     await db.delete('profiles', where: 'owner=?', whereArgs: [uid]);
-    for (final prefix in ['key', 'device', 'lock']) {
+    for (final prefix in ['key', 'device', 'lock', 'plan']) {
       await secure.delete(key: '$prefix.$uid');
     }
   }

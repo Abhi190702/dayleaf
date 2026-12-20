@@ -1,0 +1,28 @@
+services:
+  gateway:
+    build: ../services/ai-gateway
+    restart: unless-stopped
+    env_file: ../services/ai-gateway/.env
+    environment:
+      HOST: 0.0.0.0
+      DB: /app/data/quota.sqlite
+      PORT: 8787
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase
+    volumes:
+      - quota:/app/data
+    secrets: [firebase]
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80","443:443"]
+    environment:
+      DOMAIN: ${DAYLEAF_DOMAIN:?Set a DNS name}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+secrets:
+  firebase:
+    file: ${DAYLEAF_FIREBASE_FILE:?Set the private service account path}
+volumes:
+  quota:
+  certificates:

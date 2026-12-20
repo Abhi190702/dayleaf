@@ -24,8 +24,8 @@ export const configSchema = z.object({
     .enum(["gpt-5-mini-2025-08-07", "gpt-4.1-mini-2025-04-14"])
     .default("gpt-5-mini-2025-08-07"),
   GEMINI_MODEL: z
-    .enum(["gemini-2.5-flash", "gemini-2.5-flash-lite"])
-    .default("gemini-2.5-flash"),
+    .enum(["gemini-3.5-flash-lite"])
+    .default("gemini-3.5-flash-lite"),
   DAILY: int(5, 100),
   PER_MINUTE: int(3, 20),
   MAX_BYTES: int(12000, 24000),
