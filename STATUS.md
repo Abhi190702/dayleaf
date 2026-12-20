@@ -9,3 +9,5 @@ Started 2026-12-20 UTC. Read Edition 3, sections 1–15. New isolated repository
 5. Validate, install, inspect, document and verify delivery.
 
 No Dayleaf Firebase configuration, API keys, provider approvals, public gateway or production signing supplied. No live authentication or inference verified. No deployment or publication authorised.
+
+Gateway milestone · Node 24.16.0. Type checking and six tests passed for request validation, consent, single-use invitations, quotas, rejection and health. No model call or Google sign-in. Private Android ChatGPT plan access requires partner approval. Offline planner and stock ledger in development.
