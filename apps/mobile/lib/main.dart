@@ -315,8 +315,11 @@ Future<String?> askText(
   );
 }
 
+Future<String?> readActiveProfile() => secure.read(key: 'active');
+
 class Dayleaf extends StatefulWidget {
-  const Dayleaf({super.key, this.fixture});
+  const Dayleaf({super.key, this.fixture, this.readActive = readActiveProfile});
+  final Future<String?> Function() readActive;
   final Journal? fixture;
   @override
   State<Dayleaf> createState() => _App();
@@ -411,7 +414,9 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   Future<void> begin() async {
     try {
-      final who = await secure.read(key: 'active');
+      final who = await widget.readActive().timeout(
+        const Duration(seconds: 15),
+      );
       if (who == 'guest' ||
           (google &&
               who != null &&

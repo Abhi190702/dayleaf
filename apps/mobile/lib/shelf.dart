@@ -118,11 +118,14 @@ extension _Shelf on _App {
     RowData? original,
     String? barcode,
     bool repeat = false,
+    bool wishlist = false,
+    String? initialRole,
   }) async {
     final v = original == null
         ? <String, dynamic>{
             'id': id(),
-            'state': 'Owned',
+            'state': wishlist ? 'Wish list' : 'Owned',
+            'role': ?initialRole,
             'unit': 'ml',
             'barcode': barcode,
             'slot': 'Morning',
@@ -467,68 +470,211 @@ extension _Shelf on _App {
     }
   }
 
-  void compare() {
-    final v = <String, dynamic>{'budget': p['budget']};
-    page('Find a fit', (update) {
-      final candidates = j.products
-          .where((r) => v['role'] == null || r['role'] == v['role'])
-          .toList();
-      String? issue(RowData r) {
-        if (number(v['budget']) != null &&
-            (number(r['cost']) ?? 0) > number(v['budget'])!) {
-          return 'Over budget';
-        }
-        return j.blocked(r, j.today, suggest: false) ??
-            (r['cleared'] == true ? null : 'Check directions');
-      }
-
-      candidates.sort(
-        (a, b) => ((issue(a) == null ? 0 : 1) - (issue(b) == null ? 0 : 1)) != 0
-            ? (issue(a) == null ? -1 : 1)
-            : (number(a['cost']) ?? 1e9).compareTo(number(b['cost']) ?? 1e9),
-      );
-      return [
-        caption(
-          'Owned and reviewed first, then lowest bottle price. Compare unit prices only for matching units. Check packaging for missing information.',
-        ),
-        options(v, 'role', 'Category', roles, update),
-        field(v, 'budget', 'Budget ($currency)', changed: update),
-        field(v, 'search', 'Ingredient', changed: update),
-        heading('Owned options'),
-        if (!candidates.any((r) => issue(r) == null))
+  void comparePair(List<RowData> bottles, String? ingredient, num? budget) {
+    final a = bottles.first, b = bottles.last;
+    final complete = bottles.every(
+      (r) => r['reviewed'] == true && tokens(r['label'] ?? '').isNotEmpty,
+    );
+    final common = tokens(
+      a['label'] ?? '',
+    ).intersection(tokens(b['label'] ?? ''));
+    page(
+      'Compare two products',
+      (_) => [
+        panel([
+          Text(comparePrice(a, b), style: t.textTheme.titleLarge),
+          small,
           caption(
-            'No confirmed match. Check a complete label and directions before adding a product. You can leave this step out.',
+            complete
+                ? (common.isEmpty
+                      ? 'No shared names found on the reviewed labels.'
+                      : 'Shared names · ${common.join(", ")}')
+                : 'A label is incomplete. Shared ingredients are unknown.',
           ),
-        for (final r
-            in candidates
-                .where((r) => issue(r) == null)
-                .take(3)
-                .followedBy(candidates.where((r) => issue(r) != null)))
+          caption(
+            'Only printed names and saved aliases are compared. Prices come from your records.',
+          ),
+        ], tinted: true),
+        for (final r in bottles)
           panel([
             Text(titleOf(r), style: t.textTheme.titleLarge),
             small,
+            Text('${r["role"]} · ${r["state"]} · ${stock(r)}'),
             caption(
-              '$currency ${fmt(number(r["cost"]))} · ${fmt(unitPrice(r))} / ${r["unit"]}\n${r["source"] ?? "User entry"} · ${r["updated"]}\n${issue(r) ?? "Owned · label and frequency reviewed"}\n${r["feedback"] ?? r["reaction"] ?? "No feedback"}',
+              '${r["cost"] == null ? "Price unknown" : "$currency ${r["cost"]}"} · ${fmt(unitPrice(r))} / ${r["unit"]}',
             ),
-            if (v['search'] != null) Text(labelMatch(r, v['search'])),
-            if (issue(r) == null)
-              button('Preview in routine', () async {
-                final w = j.plan(from).map(copy).toList();
-                await stepEditor(
-                  w,
-                  null,
-                  from,
-                  name: r['role'],
-                  item: r['id'],
-                  area: roleDept(r['role']),
-                );
-                preview(w);
-              }, secondary: true),
-            TextButton(
-              onPressed: () => productDetail(r),
-              child: const Text('Details'),
+            if (ingredient != null)
+              Text('$ingredient · ${labelMatch(r, ingredient)}'),
+            if (complete)
+              caption(
+                'Only here · ${tokens(r["label"]).difference(common).join(", ").isEmpty ? "None" : tokens(r["label"]).difference(common).join(", ")}',
+              ),
+            caption(
+              j.fitIssue(r, from, budget: budget, ingredient: ingredient) ??
+                  'Reviewed · check current packaging before use',
             ),
+            caption(
+              '${j.uses(r["id"]).length} logged uses · ${r["feedback"] ?? r["reaction"] ?? "No feedback"}',
+            ),
+            if (r['warnings'] != null) caption(r['warnings']),
+            caption('${r["source"] ?? "User entry"} · saved ${r["updated"]}'),
           ]),
+      ],
+    );
+  }
+
+  void compare() {
+    final v = <String, dynamic>{'budget': p['budget']};
+    final ids = <String>{};
+    page('Find a fit', (update) {
+      final start = from;
+      final String? role = v['role'], ingredient = v['search'];
+      final cap = number(v['budget']);
+      final invalid = v['budget'] != null && (cap == null || cap < 0);
+      final matches = invalid
+          ? <RowData>[]
+          : j.rankOwned(start, role: role, ingredient: ingredient, budget: cap);
+      final top = matches.take(3).toList();
+      final candidates = j.products
+          .where((r) => role == null || r['role'] == role)
+          .toList();
+      final pair = j.products.where((r) => ids.contains(r['id'])).toList();
+      String price(RowData r) =>
+          r['cost'] == null ? 'Price unknown' : '$currency ${r["cost"]}';
+      String overlap(RowData r) {
+        final names = j
+            .plan(start)
+            .where(
+              (s) =>
+                  s['paused'] != true &&
+                  (s['item'] == r['id'] ||
+                      (s['item'] != null &&
+                          j.product(s['item'])?['role'] == r['role']) ||
+                      norm(s['name']).contains(norm(r['role']))),
+            )
+            .map((s) => '${s["name"]} · ${s["slot"]}');
+        return names.isEmpty
+            ? 'No matching linked step found.'
+            : 'Check for overlap with ${names.join(", ")}.';
+      }
+
+      return [
+        caption(
+          'Start with your shelf. Compare saved prices and labels without sending any records.',
+        ),
+        options(v, 'role', 'Category', roles, update),
+        field(
+          v,
+          'budget',
+          'Budget ($currency)',
+          type: const TextInputType.numberWithOptions(decimal: true),
+          changed: update,
+        ),
+        field(v, 'search', 'Ingredient', changed: update),
+        heading('Use what I own'),
+        if (invalid)
+          caption('Enter a budget of zero or more, or leave it blank.')
+        else if (top.isEmpty)
+          caption(
+            'No confirmed match. You can skip this step. Look for ${role == null ? "the category you need" : "a ${role.toLowerCase()}"} with a complete label, suitable directions and a price you can check.',
+          )
+        else ...[
+          caption(
+            'You may already have what you need. Your routine, Keep feedback and opened bottles come first, then lower bottle prices.',
+          ),
+          for (final r in top)
+            panel([
+              Text(titleOf(r), style: t.textTheme.titleLarge),
+              small,
+              Text(
+                '${r["role"]} · ${price(r)} · ${fmt(unitPrice(r))} / ${r["unit"]}',
+              ),
+              caption(
+                [
+                  'Owned',
+                  stock(r),
+                  if (r['feedback'] == 'Keep') 'Marked Keep',
+                  if (r['opened'] != null) 'Already open',
+                  if (ingredient != null) '$ingredient listed',
+                  if (cap != null) 'Within budget',
+                  if (limit(r) == null)
+                    'Expiry unknown'
+                  else
+                    'Date limit ${limit(r)}',
+                ].join(' · '),
+              ),
+              caption('${r["source"] ?? "User entry"} · saved ${r["updated"]}'),
+              small,
+              caption(
+                '${overlap(r)} Review from $start and track comfort afterwards.',
+              ),
+              if (j.enabled.contains(roleDept(r['role'])))
+                button('Preview in my routine', () async {
+                  final w = j.plan(start).map(copy).toList(), base = j.revision;
+                  final n = w.length;
+                  await stepEditor(
+                    w,
+                    null,
+                    start,
+                    name: r['role'],
+                    item: r['id'],
+                    area: roleDept(r['role']),
+                  );
+                  if (w.length > n) {
+                    await preview(w, starts: start, revision: base);
+                  }
+                }, secondary: true)
+              else
+                caption(
+                  'Enable ${roleDept(r["role"])} first to preview a routine.',
+                ),
+            ], tinted: r == top.first),
+        ],
+        button(
+          'Save for later',
+          () => productForm(wishlist: true, initialRole: role),
+          secondary: true,
+        ),
+        heading('Compare your labels'),
+        caption(
+          'Select any two products, including wish-list items. Only eligible owned bottles can enter a routine.',
+        ),
+        for (final r in candidates)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: ids.contains(r['id']),
+            title: Text(titleOf(r)),
+            subtitle: Text(
+              {
+                price(r),
+                if (ingredient != null) labelMatch(r, ingredient),
+                if (invalid)
+                  'Check budget'
+                else
+                  j.fitIssue(r, start, ingredient: ingredient, budget: cap) ??
+                      'Reviewed · ${r["role"]}',
+              }.join(' · '),
+            ),
+            secondary: iconBtn(
+              'Details for ${titleOf(r)}',
+              Icons.info_outline,
+              () => productDetail(r),
+            ),
+            onChanged: (yes) {
+              if (yes == true && pair.length >= 2) {
+                toast('Clear one selection to compare another product.');
+                return;
+              }
+              if (yes == true) {
+                ids.add(r['id']);
+              } else {
+                ids.remove(r['id']);
+              }
+              update();
+            },
+          ),
+        if (pair.length == 2)
+          button('Compare selected', () => comparePair(pair, ingredient, cap)),
       ];
     });
   }

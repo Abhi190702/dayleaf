@@ -10,7 +10,8 @@ A private, Android-first care journal with personal routines, an inventory ledge
 | --- | --- | --- |
 | ![Checklist](docs/screens/today.png) | ![Departments](docs/screens/care.png) | ![Shelf](docs/screens/shelf.png) |
 | [Routine preview](docs/screens/plan.png) | [Product details](docs/screens/product.png) | [Dark mode](docs/screens/dark.png) |
-| [Progress](docs/screens/progress.png) | [Ask in offline mode](docs/screens/ask.png) | |
+| [Progress](docs/screens/progress.png) | [Ask in offline mode](docs/screens/ask.png) | [Welcome](docs/screens/welcome.png) |
+| [Setup](docs/screens/setup.png) | [Skin questions](docs/screens/skin.png) | |
 
 The images are Flutter test renders with an invented profile and an injected date. Live AI and account access have separate acceptance criteria.
 

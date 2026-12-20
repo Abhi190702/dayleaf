@@ -112,6 +112,16 @@ num? unitPrice(RowData r) {
   return n != null && n > 0 && c != null ? c / n : null;
 }
 
+String comparePrice(RowData a, RowData b) {
+  if (a['unit'] == null || a['unit'] != b['unit']) {
+    return 'Different units · compare bottle prices only';
+  }
+  final x = unitPrice(a), y = unitPrice(b);
+  if (x == null || y == null) return 'Add both sizes and prices to compare';
+  if (x == y) return 'Same price per ${a["unit"]}';
+  return '${titleOf(x < y ? a : b)} costs less per ${a["unit"]}';
+}
+
 String titleOf(RowData r) => [
   r['brand'],
   r['name'],
@@ -226,29 +236,62 @@ class Journal {
     if (suggest && r['cleared'] != true) {
       return 'Confirm directions and frequency';
     }
-    if (suggest &&
-        number(p['budget']) != null &&
-        number(r['cost']) != null &&
-        number(r['cost'])! > number(p['budget'])!) {
-      return 'Over budget';
+    return suggest ? priceIssue(r, number(p['budget'])) : null;
+  }
+
+  String? fitIssue(RowData r, String date, {String? ingredient, num? budget}) {
+    final issue = blocked(r, date, suggest: false);
+    if (issue != null) return issue;
+    if (r['cleared'] != true) return 'Check directions and frequency';
+    if (ingredient != null && ingredient.trim().isNotEmpty) {
+      final result = labelMatch(r, ingredient);
+      if (result != 'Listed') return result;
     }
-    return null;
+    return priceIssue(r, budget);
+  }
+
+  String? priceIssue(RowData r, num? budget) {
+    if (budget == null) return null;
+    final cost = number(r['cost']);
+    if (cost == null) return 'Price missing · budget unconfirmed';
+    return cost > budget ? 'Over budget' : null;
+  }
+
+  List<RowData> rankOwned(
+    String date, {
+    String? role,
+    String? ingredient,
+    num? budget,
+  }) {
+    final list = products
+        .where(
+          (r) =>
+              (role == null || r['role'] == role) &&
+              fitIssue(r, date, budget: budget, ingredient: ingredient) == null,
+        )
+        .toList();
+    final linked = plan(
+      date,
+    ).where((s) => s['paused'] != true).map((s) => s['item']).toSet();
+    // Keep existing routines simple, then prefer feedback and opened stock.
+    int priority(RowData r) =>
+        (linked.contains(r['id']) ? 4 : 0) +
+        (r['feedback'] == 'Keep' ? 2 : 0) +
+        (r['opened'] != null ? 1 : 0);
+    list.sort((a, b) {
+      final fit = priority(b).compareTo(priority(a));
+      if (fit != 0) return fit;
+      final price = (number(a['cost']) ?? double.infinity).compareTo(
+        number(b['cost']) ?? double.infinity,
+      );
+      if (price != 0) return price;
+      return titleOf(a).compareTo(titleOf(b));
+    });
+    return list;
   }
 
   List<RowData> choices(String role, String date) =>
-      products
-          .where((r) => r['role'] == role && blocked(r, date) == null)
-          .toList()
-        ..sort((a, b) {
-          final priority =
-              (b['feedback'] == 'Keep' ? 1 : 0) -
-              (a['feedback'] == 'Keep' ? 1 : 0);
-          return priority != 0
-              ? priority
-              : (number(a['cost']) ?? double.infinity).compareTo(
-                  number(b['cost']) ?? double.infinity,
-                );
-        });
+      rankOwned(date, role: role, budget: number(p['budget']));
   String get revision => plans.lastOrNull?['id'] ?? 'empty';
   List<RowData> plan(String date) => rows(
     plans.where((r) => r['from'].compareTo(date) <= 0).lastOrNull?['steps'],

@@ -29,6 +29,68 @@ Journal sample() {
 
 void main() {
   test(
+    'match labels before ranking and reject an unknown price under a cap',
+    () {
+      final j = sample();
+      final a = j.products.first;
+      a['size'] = '50';
+      final b = copy(a)
+        ..addAll({
+          'id': 'B',
+          'name': 'Unconfirmed',
+          'reviewed': false,
+          'cost': '100',
+        });
+      final c = copy(a)
+        ..addAll({
+          'id': 'C',
+          'name': 'Plain',
+          'label': 'Water',
+          'size': '30',
+          'cost': '360',
+        });
+      final d = copy(a)
+        ..remove('cost')
+        ..addAll({'id': 'D', 'name': 'Unpriced'});
+      j.data['products'].addAll([b, c, d]);
+      expect(j.rankOwned(j.today, ingredient: 'Nicotinamide', budget: 500), [
+        a,
+      ]);
+      expect(j.fitIssue(d, j.today, budget: 500), contains('Price missing'));
+      expect(j.fitIssue(a, j.today, budget: 499), 'Over budget');
+      expect(comparePrice(a, c), 'Cloud wash costs less per ml');
+      expect(unitPrice(a), 10);
+      expect(unitPrice(c), 12);
+      c['unit'] = 'g';
+      expect(comparePrice(a, c), contains('Different units'));
+      b['reviewed'] = true;
+      expect(j.rankOwned(j.today, ingredient: 'niacinamide', budget: 500), [
+        b,
+        a,
+      ]);
+      b['state'] = 'Wish list';
+      expect(j.rankOwned(j.today, ingredient: 'niacinamide', budget: 500), [a]);
+    },
+  );
+
+  test('keep and existing routine preferences never override exclusions', () {
+    final j = sample(), a = j.products.first;
+    final b = copy(a)
+      ..addAll({'id': 'B', 'label': 'Water, Glycerin', 'cost': '90'});
+    j.data['products'].add(b);
+    expect(j.choices('Cleanser', j.today).first, b);
+    a['feedback'] = 'Keep';
+    expect(j.choices('Cleanser', j.today).first, a);
+    j.approve(j.propose(), j.today);
+    a.remove('feedback');
+    expect(j.choices('Cleanser', j.today).first, a);
+    j.p['avoid'] = 'Niacinamide';
+    expect(j.choices('Cleanser', j.today), [b]);
+    b['expiry'] = j.today;
+    expect(j.choices('Cleanser', j.today), isEmpty);
+  });
+
+  test(
     'remembered facts survive local encryption and validate types',
     () async {
       final key = await cipher.newSecretKey();

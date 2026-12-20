@@ -249,50 +249,60 @@ extension _Review on _App {
           '${report["skip"]} skipped · ${report["missed"]} missed on past days\n${report["plannedMinutesDone"]} planned minutes completed',
         ),
         gap,
-        Wrap(
-          spacing: 4,
-          runSpacing: 6,
-          children: [
-            for (final date in days)
-              Builder(
-                builder: (c) {
-                  final d = j.summary(1, dept: dept, end: DateTime.parse(date));
-                  return Semantics(
-                    label: '$date, ${d["done"]} completed of ${d["due"]}',
-                    button: true,
-                    child: InkWell(
-                      onTap: () {
-                        this.date = DateTime.parse(date);
-                        period = '';
-                        switchTo(0);
-                      },
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: d['done'] > 0
-                              ? colors.primary
-                              : colors.surface,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: FittedBox(
-                          child: Text(
-                            '${date.substring(8)}\n${d["due"] == 0 ? "–" : "${d["done"]}/${d["due"]}"}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
+        LayoutBuilder(
+          builder: (context, size) {
+            final perRow = size.maxWidth >= 270 ? 7 : 4;
+            final cellWidth = (size.maxWidth - (perRow - 1) * 4) / perRow - .01;
+            return Wrap(
+              spacing: 4,
+              runSpacing: 6,
+              children: [
+                for (final date in days)
+                  Builder(
+                    builder: (c) {
+                      final d = j.summary(
+                        1,
+                        dept: dept,
+                        end: DateTime.parse(date),
+                      );
+                      return Semantics(
+                        label: '$date, ${d["done"]} completed of ${d["due"]}',
+                        button: true,
+                        child: InkWell(
+                          onTap: () {
+                            this.date = DateTime.parse(date);
+                            period = '';
+                            switchTo(0);
+                          },
+                          child: Container(
+                            width: cellWidth,
+                            height: 56,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
                               color: d['done'] > 0
-                                  ? colors.onPrimary
-                                  : colors.onSurface,
+                                  ? colors.primary
+                                  : colors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: FittedBox(
+                              child: Text(
+                                '${date.substring(8)}\n${d["due"] == 0 ? "–" : "${d["done"]}/${d["due"]}"}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: d['done'] > 0
+                                      ? colors.onPrimary
+                                      : colors.onSurface,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-          ],
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
         ),
         small,
         caption(

@@ -115,12 +115,17 @@ extension _Setup on _App {
                 Column(
                   children: [
                     gap,
-                    button('Continue with Google', login),
+                    if (google) button('Continue with Google', login),
                     button(
                       'Use on this phone',
                       () => login(guest: true),
-                      secondary: true,
+                      secondary: google,
                     ),
+                    if (!google)
+                      TextButton(
+                        onPressed: login,
+                        child: const Text('Why is Google sign-in unavailable?'),
+                      ),
                     gap,
                     caption('No account needed for offline tracking.'),
                   ],

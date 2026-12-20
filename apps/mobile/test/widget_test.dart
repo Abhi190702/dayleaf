@@ -31,6 +31,68 @@ void main() {
       }
     }
   });
+  Future<void> capture(WidgetTester tester, GlobalKey root, String key) async {
+    if (!const bool.fromEnvironment('SHOTS')) return;
+    final boundary =
+        root.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final img = await boundary.toImage(pixelRatio: 2);
+      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      await Directory('../../docs/screens').create(recursive: true);
+      await File(
+        '../../docs/screens/$key.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+      img.dispose();
+    });
+  }
+
+  testWidgets(
+    'Unconfigured Google explains access without creating a profile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      final root = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: root,
+          child: Dayleaf(readActive: () async => null),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Use on this phone'), findsOneWidget);
+      await capture(tester, root, 'welcome');
+      await tester.tap(find.text('Why is Google sign-in unavailable?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Google sign-in needs configuration'), findsOneWidget);
+      expect(find.text('Skip setup'), findsNothing);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use on this phone'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('Setup responds to chosen care areas', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    final root = GlobalKey();
+    final j = sample();
+    j.p['modules'] = ['Skin', 'Hair'];
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: root,
+        child: Dayleaf(fixture: j),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await capture(tester, root, 'setup');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oily'), findsOneWidget);
+    await capture(tester, root, 'skin');
+    await tester.pumpWidget(const SizedBox());
+  });
   for (final dark in [false, true]) {
     testWidgets('Offline navigation and visuals, dark=$dark', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -47,20 +109,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      Future<void> shot(String key) async {
-        if (!const bool.fromEnvironment('SHOTS')) return;
-        final boundary =
-            root.currentContext!.findRenderObject() as RenderRepaintBoundary;
-        await tester.runAsync(() async {
-          final img = await boundary.toImage(pixelRatio: 2);
-          final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-          await Directory('../../docs/screens').create(recursive: true);
-          await File(
-            '../../docs/screens/$key.png',
-          ).writeAsBytes(bytes!.buffer.asUint8List());
-          img.dispose();
-        });
-      }
+      Future<void> shot(String key) => capture(tester, root, key);
 
       await shot(dark ? 'dark' : 'today');
       await tester.tap(find.text('Gentle cleanse'));

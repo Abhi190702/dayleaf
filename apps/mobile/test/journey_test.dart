@@ -2,9 +2,53 @@ import 'package:dayleaf/domain.dart';
 import 'package:dayleaf/main.dart';
 import 'package:dayleaf/library.dart';
 import 'package:flutter/material.dart';
+import 'domain_test.dart' show sample;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Shelf compares two reviewed labels without modifying stock', (
+    tester,
+  ) async {
+    final j = sample();
+    final original = j.products.first;
+    original['size'] = '50';
+    j.data['products'].add({
+      ...original,
+      'id': 'B',
+      'name': 'Clear wash',
+      'label': 'Water, Glycerin',
+      'size': '30',
+      'cost': '360',
+    });
+    j.data['ready'] = true;
+    await tester.pumpWidget(Dayleaf(fixture: j));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shelf').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compare & discover'));
+    await tester.pumpAndSettle();
+    Future<void> choose(Finder target) async {
+      await tester.scrollUntilVisible(
+        target,
+        310,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 20,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await choose(find.widgetWithText(CheckboxListTile, 'Cloud wash'));
+    await choose(find.widgetWithText(CheckboxListTile, 'Clear wash'));
+    await choose(find.text('Compare selected'));
+    expect(find.text('Cloud wash costs less per ml'), findsOneWidget);
+    expect(find.text('Shared names · water'), findsOneWidget);
+    expect(j.events, isEmpty);
+    expect(j.left(original), 50);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Fresh profile to a measured cleanser, weekly review and undo', (
     tester,
   ) async {

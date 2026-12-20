@@ -75,7 +75,7 @@ extension _Care on _App {
         ),
         small,
         caption(
-          '${old.length} → ${work.length} steps · scheduled reminders follow your changes. Tap any step to edit or pause it.',
+          'Steps · ${old.length} before, ${work.length} after · scheduled reminders follow your changes. Tap any step to edit or pause it.',
         ),
         if (old.isNotEmpty)
           ExpansionTile(
@@ -129,7 +129,7 @@ extension _Care on _App {
             'name': name,
             'dept': area ?? j.enabled.firstOrNull ?? 'Habits',
             'minutes': '1',
-            'slot': 'Morning',
+            'slot': j.product(item)?['slot'] ?? 'Morning',
             'start': start,
             'mode': 'Weekdays',
             'days': [...week],
@@ -274,7 +274,7 @@ extension _Care on _App {
               'item': r?['id'],
               'bottle': r == null ? null : titleOf(r),
               'custom': true,
-              'slot': 'Morning',
+              'slot': r?['slot'] ?? 'Morning',
               'minutes': '1',
               'days': [...week],
               'mode': 'Weekdays',

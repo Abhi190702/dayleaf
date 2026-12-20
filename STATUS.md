@@ -10,11 +10,13 @@ Private Android testing · 1.0.0+1 · 2026-12-20 UTC. Specification Edition 3 re
 4. Added selectable chat routes, opt-in context preview, history controls, cancellation, a validated hosted routine-time proposal, owner-funded gateway, invitations, reservations, operator and friend guides.
 5. First GitHub run exhausted runner storage. Reclaimed space on the disposable CI runner. The next run produced a signed universal debug APK. Its ZIP and APK hashes matched. Android signing verification passed. The initial automation missed the welcome button. Reworked it for variable display sizes, Android accessibility dumps and completion after restart. The downloaded APK launched on a dedicated API 36 emulator. Guest setup, Skin selection and opening the generated step editor were observed. System UI stalls interrupted local automation. The clean CI run is the acceptance check for the complete journey. Added an owner signing workflow and SQLite migration check.
 
+6. A fresh clone of c1c5e9a passed 20 Flutter tests, seven gateway tests and the migration check. Expanded the comparison workflow to filter by confirmed ingredient, highlight unresolved prices, compare two labels, preview overlap and add wish-list items. Improved the welcome screen for builds without Firebase and aligned weekly date controls. Both live smoke commands refused to run without authorisation.
+
 ## Verification status
 
 | Component | Built and enabled | Evidence and outstanding work |
 | --- | --- | --- |
-| Offline journal | Yes | Flutter 3.44.4 analysis clean and 20 domain/widget tests passed including measured inventory reversal, meal portions, saved settings, changed labels and encrypted backup restore. SQLite multi-profile migration passed. |
+| Offline journal | Yes | Flutter 3.44.4 analysis clean and 25 domain/widget tests passed including measured inventory reversal, meal portions, saved settings, changed labels and encrypted backup restore. SQLite multi-profile migration passed. |
 | Google | Adapter built, disabled in default APK | No Dayleaf Firebase Android config. No verified identity, new or returning account, transfer or deletion test. |
 | ChatGPT plan | Gated integration code, disabled | No approved private client or confirmed private resource contract. No browser return or inference tested. Free and paid eligibility both unverified. |
 | Gemini Nano | Native availability check enabled | Requires eligible physical hardware. No offline model generation verified. |
