@@ -1,0 +1,71 @@
+name: Dayleaf checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gateway:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/ai-gateway
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.16.0
+      - run: npm ci
+      - run: npx prettier --check src test
+      - run: npm run check
+      - run: npm test
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build universal test APK
+        run: flutter build apk --debug --no-pub
+      - run: |
+          mkdir -p artifact
+          cp build/app/outputs/flutter-apk/app-debug.apk artifact/dayleaf-1.0.0-1-test.apk
+          cd artifact
+          sha256sum *.apk > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dayleaf-android-${{ github.sha }}
+          path: apps/mobile/artifact
+          retention-days: 14
+      - run: dart format --output=none --set-exit-if-changed lib integration_test test
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Enable KVM for disposable test phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          script: python scripts/device.py apps/mobile/artifact/dayleaf-1.0.0-1-test.apk
