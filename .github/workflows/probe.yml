@@ -1,8 +1,5 @@
 name: Qwen preview installation and transfer
 on:
-  push:
-    branches: [codex/qwen3-offline-release]
-    paths: [.github/workflows/probe.yml]
   workflow_dispatch:
 permissions:
   contents: read

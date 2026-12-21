@@ -1,6 +1,6 @@
 # Verification and distribution
 
-See [STATUS.md](../STATUS.md) and the current draft pull request for the latest evidence. A successful compile, a successful app launch and provider authorisation are distinct checks.
+See [STATUS.md](../STATUS.md) and the [Qwen3 pull request](https://github.com/Abhi190702/dayleaf/pull/2) for the latest evidence. A successful compile, a successful app launch and provider authorisation are distinct checks.
 
 ## Reproduce
 

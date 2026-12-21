@@ -107,7 +107,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: ${{ fromJSON(inputs.targets == 'both' && '["arm64-v8a","x86_64"]' || '["x86_64"]') }}
+        abi: ${{ fromJSON(inputs.channel == 'test' && (inputs.targets == 'both' && '["arm64-v8a","x86_64","transfer"]' || '["x86_64","transfer"]') || (inputs.targets == 'both' && '["arm64-v8a","x86_64"]' || '["x86_64"]')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

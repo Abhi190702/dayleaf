@@ -8,7 +8,8 @@ import android_qwen as q
 from apk_check import require, digest
 
 folder = Path(sys.argv[1])
-abi = sys.argv[2]
+case = sys.argv[2]
+abi = "x86_64" if case == "transfer" else case
 manifest = json.loads((folder / "build-info.json").read_text())
 entry, = [e for e in manifest["apks"] if e["abi"] == abi]
 path = folder / entry["file"]
@@ -17,7 +18,15 @@ sys.argv[1] = str(path)
 abis = d.shell("getprop","ro.product.cpu.abilist").strip().split(",")
 print("Device ABIs", abis)
 require(abi in abis, "unsupported ABI")
-if abi == "x86_64" and os.getenv("DAYLEAF_CHANNEL") == "test" and folder.name == "stage":
+if case == "transfer":
+    require(folder.name == "stage" and os.getenv("DAYLEAF_CHANNEL") == "test", "test channel only")
+    import android_transfer
+    try:
+        android_transfer.main()
+    except Exception:
+        print("Last synthetic screen", repr(q.visible())[:640])
+        raise
+elif abi == "x86_64" and os.getenv("DAYLEAF_CHANNEL") == "test" and folder.name == "stage":
     q.main()
 else:
     d.run()
