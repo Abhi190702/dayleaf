@@ -532,7 +532,11 @@ extension _Ask on _App {
           answer['route'] = 'Offline guidance · Qwen unavailable';
           answer['interrupted'] = false;
         } else {
-          answer['error'] = qwenError(e is PlatformException ? e.code : null);
+          answer['error'] = qwenError(switch (e) {
+            PlatformException() => e.code,
+            PlatformExceptionMessage() => e.code,
+            _ => null,
+          });
           answer['text'] = '';
         }
       }

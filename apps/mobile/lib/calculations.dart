@@ -1,5 +1,6 @@
 import 'domain.dart';
 import 'week.dart';
+import 'terms.dart';
 
 /// Only accept complete quantities from the current question or the immediately
 /// preceding verified calculation. No access to journal, memory or online data.
@@ -8,6 +9,12 @@ String? calculate(String prompt, List<RowData> turns) {
   final previous = turns.lastOrNull;
   final prior = previous?['calculation'] == true ? norm(previous!['text']) : '';
   final candidates = [q, if (prior.isNotEmpty) prior];
+  final dates = _calendarAnswer(q, prior);
+  if (dates != null) return dates;
+  final observations = _observationAnswer(q, prior);
+  if (observations != null) return observations;
+  final labels = _labelAnswer(q, prior);
+  if (labels != null) return labels;
   const amount = r'(\d{1,7}(?:\.\d{1,2})?)';
   const currency = r'(?:rupees?|inr|rs\.?|₹)';
   final unit = RegExp(
@@ -95,4 +102,132 @@ String? calculate(String prompt, List<RowData> turns) {
     }
   }
   return null;
+}
+
+const _months = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+String? _calendarAnswer(String q, String prior) {
+  if (!q.contains('date') ||
+      RegExp(
+        r'\b(routine|wash|plan|remind|schedule|appointment)\b',
+      ).hasMatch(q)) {
+    return null;
+  }
+  final absolute = RegExp(
+    '(?:\\b(${dayNames.join("|")}) (?:is |was )?)?\\b(${_months.join("|")}) (\\d{1,2}),? (\\d{4})\\b',
+  );
+  final match = absolute.firstMatch(q) ?? absolute.firstMatch(prior);
+  if (match == null) return null;
+  final month = _months.indexOf(match[2]!) + 1;
+  final anchor = DateTime.utc(
+    int.parse(match[4]!),
+    month,
+    int.parse(match[3]!),
+  );
+  if (anchor.month != month ||
+      (match[1] != null && dayNames[anchor.weekday - 1] != match[1])) {
+    return 'Check that the starting date and weekday agree.';
+  }
+  final names = RegExp('\\b(${dayNames.join("|")})\\b')
+      .allMatches(q.replaceFirst(absolute, ''))
+      .map((m) => dayNames.indexOf(m[1]!))
+      .toList();
+  if (names.isEmpty || absolute.allMatches(q).length > 1) return null;
+  DateTime next(int index) =>
+      anchor.add(Duration(days: (index + 1 - anchor.weekday) % 7));
+  if (absolute.hasMatch(q) &&
+      !RegExp(
+        r'next week|last week|previous|following|preceding',
+      ).hasMatch(q)) {
+    return [for (final i in names) '${week[i]} · ${day(next(i))}'].join('\n');
+  }
+  if (!absolute.hasMatch(q) &&
+      names.length == 2 &&
+      prior.contains(dayNames[names.first]) &&
+      RegExp(r'\b(?:preceding|following)\b').hasMatch(q)) {
+    final direction = q.contains('preceding') ? -1 : 1;
+    final delta = ((names.last - names.first) * direction) % 7;
+    if (delta == 0) return null;
+    final target = next(names.first).add(Duration(days: direction * delta));
+    return '${week[names.last]} · ${day(target)}. No schedule changed.';
+  }
+  return null;
+}
+
+const _counts = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+];
+String? _observationAnswer(String q, String prior) {
+  final qty = '(\\d{1,3}|${_counts.join("|")})';
+  final logged = RegExp('\\b$qty days? (?:logged|recorded|observed)\\b');
+  final missing = RegExp(
+    '\\b$qty (?:days? )?(?:missing|unlogged|unrecorded)\\b',
+  );
+  if (!RegExp(r'how many|evidence|infer|assume|what happened').hasMatch(q)) {
+    return null;
+  }
+  final source = logged.hasMatch(q) ? q : prior;
+  if (source != q && (!q.contains('missing') || RegExp(r'\d').hasMatch(q))) {
+    return null;
+  }
+  if (logged.allMatches(source).length != 1 ||
+      missing.allMatches(source).length != 1) {
+    return null;
+  }
+  int parse(String text) => int.tryParse(text) ?? _counts.indexOf(text);
+  final observed = parse(logged.firstMatch(source)![1]!);
+  final absent = parse(missing.firstMatch(source)![1]!);
+  return '$observed days of evidence · $absent missing. Missing days are unknown. I cannot infer what happened.';
+}
+
+String? _labelAnswer(String q, String prior) {
+  final statement = RegExp(
+    r'(?:^|[.;] )([a-z]) (?:lists|contains) ([a-z0-9, -]{2,100})(?=[.;])',
+  );
+  final unreadable = RegExp(
+    r'(?:^|[.;] )([a-z]) (?:has (?:an? )?)?(?:unreadable|incomplete|missing) (?:label|text)(?=[.;])',
+  );
+  final source = statement.hasMatch(q) ? q : prior;
+  final product = statement.firstMatch(source);
+  final unknown = unreadable.firstMatch(source);
+  if (product == null ||
+      unknown == null ||
+      product[1] == unknown[1] ||
+      statement.allMatches(source).length != 1 ||
+      unreadable.allMatches(source).length != 1) {
+    return null;
+  }
+  if (source != q &&
+      (!RegExp(r'certain|none|free of|sure').hasMatch(q) ||
+          !RegExp('\\b${unknown[1]}\\b').hasMatch(q))) {
+    return null;
+  }
+  final terms = mentions(source, suggest: false);
+  if (terms.length != 1 || !labelNames(product[2]!).contains(terms.single)) {
+    return null;
+  }
+  return 'From the labels you described · ${product[1]!.toUpperCase()} lists ${terms.single}. ${unknown[1]!.toUpperCase()} is unknown. Check the complete label before assuming absence.';
 }
