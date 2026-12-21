@@ -55,8 +55,9 @@ extension BottleTracker on Journal {
     if (item['state'] != 'Owned' ||
         item['careHold'] == true ||
         item['reaction'] != null ||
-        item['hold'] != null)
+        item['hold'] != null) {
       return null;
+    }
     final leftNow = left(item);
     if (leftNow == null || leftNow <= 0) return null;
     final events = uses(item['id']);
@@ -69,8 +70,9 @@ extension BottleTracker on Journal {
               e['date'].compareTo(today) <= 0,
         )
         .toList();
-    if (recent.length < 3 || recent.map((e) => e['date']).toSet().length < 3)
+    if (recent.length < 3 || recent.map((e) => e['date']).toSet().length < 3) {
       return null;
+    }
     final last = DateTime.parse(recent.last['date']);
     if (apart(now(), last) > 7) return null;
     final span = events.first['date'].compareTo(start) < 0
@@ -105,17 +107,21 @@ extension BottleTracker on Journal {
     if (item['state'] != 'Owned') return '$heading · ${item["state"]}';
     if (amount == 0) return '$heading · Empty';
     final date = limit(item);
-    if (date != null && date.compareTo(today) <= 0)
+    if (date != null && date.compareTo(today) <= 0) {
       return '$heading · Past date limit';
+    }
     if (item['careHold'] == true ||
         item['reaction'] != null ||
-        item['hold'] != null)
+        item['hold'] != null) {
       return '$heading · Review discomfort before choosing a replacement.';
+    }
     final f = forecast(item);
-    if (f == null)
+    if (f == null) {
       return '$heading. Add starting quantity and measured uses on at least three recent days. Estimates need amounts for every use.';
-    if (date != null && date.compareTo(f.runsOut) <= 0)
+    }
+    if (date != null && date.compareTo(f.runsOut) <= 0) {
       return '$heading. Check the date limit on $date before projected depletion.';
+    }
     return '$heading. ${f.description}';
   }
 
@@ -152,8 +158,9 @@ extension BottleTracker on Journal {
           if (events['$date/${step["id"]}']?['status'] == 'Done') done++;
         }
       }
-      if (planned > 0)
+      if (planned > 0) {
         lines.add('$area · $done of $planned scheduled steps done');
+      }
     }
     return [
       if (p['goals'] != null) 'This week · ${p['goals']}',

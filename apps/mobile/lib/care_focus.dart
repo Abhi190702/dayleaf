@@ -111,8 +111,9 @@ extension _CareFocus on _App {
               'Pause suggestions?',
               'This bottle will be held for review. You can review a hold under What you noticed.',
               yes: 'Hold & save',
-            ))
+            )) {
               return;
+            }
             record['careHold'] = true;
           }
           if (await durable(state)) back();
@@ -126,8 +127,9 @@ extension _CareFocus on _App {
               if (!await confirm(
                 'Remove this check-in?',
                 'This will leave any product hold in place.',
-              ))
+              )) {
                 return;
+              }
               final next = copy(data);
               final r = Journal(next).product(item['id']);
               if (r == null) return;
@@ -183,8 +185,9 @@ extension _CareFocus on _App {
             'Clear this hold?',
             'Only clear after reviewing the change. Other reaction and allergy checks stay active.',
             yes: 'Clear hold',
-          ))
+          )) {
             return;
+          }
           final state = copy(data);
           Journal(state).product(item['id'])?.remove('careHold');
           await durable(state);

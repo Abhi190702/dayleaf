@@ -12,6 +12,8 @@ Removed the alternate generation providers and gateway. The encrypted journal ow
 
 The first isolated [signed build](https://github.com/Abhi190702/dayleaf/actions/runs/50804814001) passed ABI installs, Qwen conversation in airplane mode, scheduler checks, Android transfer and removal. The memory harness failed on the Ask accessibility label. Rerunning against the pinned archive with the tab annotation accepted. 58 Flutter checks now pass. Added local arithmetic, date-bound draft permission handling and public-to-local label comparison. A separate system instruction for selecting fact IDs passed three CPU repeats. This only measures reference validity and cannot establish free-form accuracy.
 
+The dedicated selector passed 3/3 repeats on one CPU packet. Raw shipping-prompt review was 7/22 correct, 3 partial and 12 misses. The app now intercepts supplied quantities, dates and label certainty through local checks and detects runaway repeated phrases. The new end-to-end Ask widget test passed all 12 matched turns. The signed Android follow-up confirmed Beta before forgetting and Alpha after forgetting, with a process restart each time. Its next issue was a test looking for a standalone hostname. The final harness checks the full public URL, result, ingredient follow-up and reaction. See [verification](docs/Verification.md) for scope. PR checks, signed release and redownload remain gated on observed results.
+
 ## Historical notes for earlier versions
 
 ## Qwen3 upgrade · 1.1.0+2 test candidate

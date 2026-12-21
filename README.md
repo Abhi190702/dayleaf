@@ -1,48 +1,22 @@
 # Dayleaf
 
-A private, Android-first care journal with personal routines, an inventory ledger, meal planning and a choice of optional AI connections. No account is needed for offline use.
+Dayleaf keeps routines, products, meals and progress in an encrypted journal on your Android device. Open **Use on this phone** without an account. **Continue with Google** is the only sign-in on configured builds. Google provides identity only.
 
-[Build status](STATUS.md) · [Install and try it](docs/Friends.md) · [Operator guide](docs/Owner.md) · [Architecture and privacy](docs/Architecture.md) · [Testing and release](docs/Verification.md)
+[Install the private preview](https://github.com/Abhi190702/dayleaf/releases) · [Getting started](docs/Friends.md) · [Evidence and gaps](docs/Verification.md) · [Privacy](docs/Architecture.md) · [Build and signing](docs/Owner.md) · [Status](STATUS.md)
 
-## Android 1.1 preview
+## Android 1.2 test track
 
-[Private releases](https://github.com/Abhi190702/dayleaf/releases) are separate from the temporary Actions downloads. Only download an APK listed in a published release. The owner-signed channel is still pending. The isolated preview uses a disposable signing identity.
+Choose the **arm64-v8a** asset on a compatible phone running Android 8 or later. The **x86_64** asset is for compatible emulators. Use a signed-in GitHub account with repository access. Only install from a published release. Preview signatures change between runs. [Read the backup warning first](docs/Friends.md). This preview has no configured Google client.
 
-Use **Care → Plan seven days** for a dated review without an AI connection. In **Ask → AI connections** you can install [Qwen3 1.7B INT4](https://huggingface.co/litert-community/Qwen3-1.7B) for local conversations. This optional file is 977,184,032 bytes. Check [the verification record](docs/Qwen.md) for measured results, device gaps and safety limitations. Qwen can give confident wrong answers.
+<img src="docs/screens/today.png" width="210" alt="Synthetic morning journal"> <img src="docs/screens/ask.png" width="210" alt="Ask with on-device and permission controls"> <img src="docs/screens/product.png" width="210" alt="A synthetic product record"> <img src="docs/screens/progress.png" width="210" alt="Progress and feedback">
 
-[Weekly overview](docs/screens/week-care.png) · [Week editor](docs/screens/week-editor.png) · [Plan differences](docs/screens/week-review.png)
+- **Today** records a completion, skip or actual product use. **Care** builds a reviewable seven-day plan with time limits, locked steps, wash days, reminders and undo.
+- **Shelf** stores actual bottles, variants, texture, price, units and labels. **Progress** separates observed days from missing check-ins.
+- **Ask** can check labels and calculations without the model. **On-device AI** optionally installs [Qwen3 1.7B INT4](https://huggingface.co/litert-community/Qwen3-1.7B) for conversation and local fact selection. The 977,184,032-byte download is separate. Allow at least 3 GB free. Speed and memory requirements vary. General answers can be wrong.
+- **Memory on this phone** lets you approve, correct, pause and forget a preference. Saving, using memory, access to journal groups and internet lookup have separate switches. Defaults are off. Each search needs a fresh review.
 
-## A day in the app
+English is the primary UI language. Selected rules support Hindi and Hinglish. General generation in either language remains variable. English-only public reference lookup is optional. Read the [source record](knowledge/SOURCES.md) and [third-party notices](THIRD_PARTY.md). Medical, translation and physical hardware reviews are outstanding.
 
-| Today | Care | Shelf |
-| --- | --- | --- |
-| ![Checklist](docs/screens/today.png) | ![Departments](docs/screens/care.png) | ![Shelf](docs/screens/shelf.png) |
-| [Routine preview](docs/screens/plan.png) | [Product details](docs/screens/product.png) | [Dark mode](docs/screens/dark.png) |
-| [Progress](docs/screens/progress.png) | [Ask in offline mode](docs/screens/ask.png) | [Welcome](docs/screens/welcome.png) |
-| [Setup](docs/screens/setup.png) | [Skin questions](docs/screens/skin.png) | |
+## Development
 
-The images are Flutter test renders with an invented profile and an injected date. Live AI and account access have separate acceptance criteria.
-
-## Build on Windows
-
-Use Flutter 3.44.4 (Dart 3.12.2), Android Studio with JDK 21, Android SDK 36, Build Tools 36 and NDK 28.2.13676358. Install through SDK Manager, accept licences yourself and add Flutter and platform-tools to your PATH. The first build downloads dependencies. In PowerShell at the repository root run
-
-```powershell
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-flutter doctor -v
-./scripts/package.ps1
-```
-
-The test APK and source archive go to `out/`. The archive includes only committed content. For iterative work use `flutter run` in `apps/mobile`. The committed wrapper, package locks and CI workflow provide a clean Linux build. No Firebase files, provider keys or release keystore are required to build the guest app.
-
-For the optional gateway use Node 24.16.0. From `services/ai-gateway` run `npm ci`, `npm run check`, `npm test` and `npm start`. Without private configuration the process listens on loopback with inference disabled.
-
-## Project map
-
-- `apps/mobile/lib` contains Flutter screens, local rules, the encrypted store and client adapters. Android sources include ML Kit and notification handling.
-- `services/ai-gateway` contains TypeScript, versioned assistant instructions, provider adapters, access control, SQLite schema and tests.
-- `packages/contracts` contains OpenAPI and a synthetic example.
-- `infra` contains the Caddy and service configuration. `scripts` contains checks, packaging and estimates.
-
-The project is private. Public release and licensing are pending owner review.
+Use Flutter 3.44.4, Dart 3.12.2, JDK 21, Android SDK 36 and Python 3.11+. From the root run the [verification commands](docs/Verification.md). The app is under [apps/mobile](apps/mobile). No hosted generation service, paid AI key or second AI identity is needed. Prior release reports are historical.

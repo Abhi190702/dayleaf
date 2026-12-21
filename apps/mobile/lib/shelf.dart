@@ -313,8 +313,9 @@ extension _Shelf on _App {
             }
           }
           if (v['lead'] != null &&
-              !List.generate(28, (i) => '${i + 1}').contains(v['lead']))
+              !List.generate(28, (i) => '${i + 1}').contains(v['lead'])) {
             error = 'Choose 1 to 28 whole days for refill notice.';
+          }
           if (v['months'] != null &&
               (int.tryParse(v['months']) ?? 9999) > 240) {
             error = 'Check the opening period.';

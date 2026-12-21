@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'domain.dart';
 import 'terms.dart';
+part 'brand_references.dart';
 
 const indiaStores = {
   'beminimalist.co': 'Minimalist',
@@ -142,7 +143,7 @@ class Listing {
     final size =
         all.length == 1 &&
             !RegExp(
-              r'pack|combo|duo|bundle|[×+]|x\s*\d|\d\s*x',
+              r'pack|combo|duo|bundle|×|\b\d+\s*[x+]\s*\d',
               caseSensitive: false,
             ).hasMatch('$name $variant')
         ? all.single
@@ -170,7 +171,7 @@ class Listing {
 
 // Product identities only. Fetch current variants and price directly from
 // the brand. Never ship a guessed price, ingredient list or availability.
-const indiaIndex = [
+final indiaIndex = const [
   Listing(
     'beminimalist.co',
     'marula-05-moisturizer',
@@ -194,7 +195,7 @@ const indiaIndex = [
   Listing(
     'foxtale.in',
     'nourishing-moisturizer-with-kokum-butter',
-    'Ceramide Nourishing Moisturizer with Kokum Butter',
+    'Tri-Butter Nourishing Moisturizer with Kokum Butter',
   ),
   Listing(
     'foxtale.in',
@@ -204,7 +205,7 @@ const indiaIndex = [
   Listing(
     'foxtale.in',
     'c-for-yourself-vitamin-c-serum',
-    'C For Yourself Vitamin C Serum',
+    '15% Pure Vitamin C Serum',
   ),
   Listing(
     'consciouschemist.com',
@@ -256,7 +257,7 @@ const indiaIndex = [
     'salicylic-acid-serum',
     'Salicylic Acid Acne Defence Face Serum',
   ),
-];
+].map(_directoryListing).toList(growable:false);
 
 Uri? photoUri(dynamic value, String host) {
   if (value is Map) value = value['src'] ?? value['url'];
@@ -330,6 +331,7 @@ class IndiaLookup {
     ..connectionTimeout = const Duration(seconds: 6)
     ..maxConnectionsPerHost = 3;
   bool _closed = false;
+  final _paused = <String>{};
   IndiaLookup({this.transport});
   void close() {
     _closed = true;
@@ -338,6 +340,7 @@ class IndiaLookup {
 
   Future<Uint8List> _read(Uri u, bool image) async {
     if (_closed) throw StateError('Cancelled');
+    if(_paused.contains(u.host))throw const FormatException('Rate limit');
     if (transport != null) return transport!(u, image);
     final req = await _client.getUrl(u);
     req.followRedirects = false;
@@ -347,6 +350,7 @@ class IndiaLookup {
     );
     req.headers.set('Accept', image ? 'image/*' : 'application/json');
     final res = await req.close();
+    if(res.statusCode==429)_paused.add(u.host);
     final type = res.headers.contentType?.mimeType ?? '';
     if (res.statusCode != 200 ||
         (image
@@ -421,6 +425,7 @@ class IndiaLookup {
         if (handles.isEmpty) rethrow;
       }
     }
+    if(_paused.contains(host))throw const FormatException('Rate limit');
     if (handles.isEmpty) return [];
     bool inr = false;
     try {

@@ -256,8 +256,9 @@ class Journal {
     )) {
       return 'Check a previous reaction or avoidance on this product';
     }
-    if (r['hold'] != null || r['careHold'] == true)
+    if (r['hold'] != null || r['careHold'] == true) {
       return 'Held after discomfort · review first';
+    }
     if (r['reaction'] != null) return 'Reaction recorded · keep paused';
     if (r['state'] != 'Owned') return r['state'] ?? 'Unavailable';
     if (r['incomplete'] == true || r['differentFormula'] == true) {

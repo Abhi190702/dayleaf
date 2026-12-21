@@ -5,6 +5,7 @@ import 'package:dayleaf/domain.dart';
 import 'package:dayleaf/library.dart';
 import 'package:dayleaf/local_tools.dart';
 import 'package:dayleaf/lookup.dart';
+import 'package:dayleaf/main.dart' show loopingReply;
 import 'package:dayleaf/vault.dart';
 import 'package:dayleaf/week.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,76 @@ import 'week_test.dart' show setup, item;
 
 void main() {
   final now = DateTime.utc(2026, 12, 29);
+  test(
+    'Calendar arithmetic handles Dec to Jan and conflicting input without editing a schedule',
+    () {
+      const anchor =
+          'Friday is December 31, 2027. Name this Saturday and Sunday by date.';
+      final answer = calculate(anchor, [])!;
+      expect(answer, contains('2028-01-01'));
+      expect(answer, contains('2028-01-02'));
+      expect(
+        calculate(
+          'Move only that Sunday to the preceding Friday. What date is it?',
+          [
+            {'text': anchor, 'calculation': true},
+          ],
+        ),
+        contains('2027-12-31'),
+      );
+      expect(
+        calculate(anchor.replaceFirst('Friday', 'Wednesday'), []),
+        contains('Check'),
+      );
+      expect(
+        calculate('Move my Sunday wash to Saturday. What date is it?', []),
+        isNull,
+      );
+      expect(
+        calculate(
+          'Monday is December 21, 2026. Name this Wednesday and Sunday by date.',
+          [],
+        ),
+        'Wed · 2026-12-23\nSun · 2026-12-27',
+      );
+    },
+  );
+  test(
+    'Explicit observation counts and described labels do not require the saved journal',
+    () {
+      expect(
+        calculate(
+          'Three days recorded and 9 missing. How many days of evidence?',
+          [],
+        ),
+        contains('3 days of evidence · 9 missing'),
+      );
+      expect(calculate('How many days did I log?', []), isNull);
+      const statement =
+          'X lists nicotinamide. Y has an unreadable label. Which lists niacinamide?';
+      expect(calculate(statement, []), contains('X lists niacinamide'));
+      expect(
+        calculate('Is Y free of it?', [
+          {'text': statement, 'calculation': true},
+        ]),
+        contains('Y is unknown'),
+      );
+      expect(calculate('Is Y free of it?', []), isNull);
+    },
+  );
+  test(
+    'Stop runaway repetition without rejecting short or separated emphasis',
+    () {
+      expect(
+        loopingReply('FIFO means first in, first out. First in, first out.'),
+        isFalse,
+      );
+      expect(loopingReply('One two three. ' * 4), isFalse);
+      expect(loopingReply('FIFO ka matlab ${'kafrat ke liye ' * 6}'), isTrue);
+      expect(loopingReply('सही है। ' * 5), isTrue);
+      expect(loopingReply('no ' * 8), isTrue);
+    },
+  );
   test(
     'New session and correct key required, expired preferences inactive, journal holds independent',
     () async {

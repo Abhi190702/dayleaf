@@ -31,6 +31,9 @@ elif case == "transfer":
         raise
 elif abi == "x86_64" and os.getenv("DAYLEAF_CHANNEL") == "test" and folder.name == "stage":
     q.main()
+elif abi == "x86_64" and os.getenv("DAYLEAF_CHANNEL") == "test" and folder.name == "downloaded":
+    import android_memory
+    android_memory.main(offline_only=True)
 else:
     d.run()
     q.shot("installed-" + abi)
