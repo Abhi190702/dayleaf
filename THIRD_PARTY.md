@@ -1,0 +1,5 @@
+# Third-party notices and proposed licensing
+
+Dayleaf artwork and the starter recipes are original project assets. The interface uses Android typography and Flutter Material icons. Flutter's generated licence registry is accessible via Profile → Licences. The Gradle wrapper is distributed under Apache-2.0. See [Gradle licensing](https://github.com/gradle/gradle/blob/master/LICENSE). Flutter is BSD-3-Clause. Dependency versions and integrity data are recorded in apps/mobile/pubspec.lock and services/ai-gateway/package-lock.json. In a clean gateway install run `npm query :prod` for package manifests and review each licence. Google Play Services, ML Kit, Firebase and cloud APIs carry their own service and distribution terms.
+
+The recommendation for original project code is MIT, pending the owner's decision. No public grant is made here. Before publication review the generated mobile licence registry, every transitive dependency and bundled Android binary. Retain notices and verify redistribution terms, trademarks and provider eligibility. See [proposed text](docs/PROPOSED-LICENSE.md).

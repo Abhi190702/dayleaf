@@ -31,3 +31,4 @@ out/
 scratch/
 .DS_Store
 *.iml
+**/*.jar.download

@@ -1,0 +1,133 @@
+openapi: 3.1.0
+info: {title: Dayleaf gateway, version: 1.0.0}
+security:
+  - google: []
+    device: []
+  - google: []
+paths:
+  /healthz:
+    get:
+      security: []
+      responses:
+        '200': {description: Process health}
+  /readyz:
+    get:
+      security: []
+      responses:
+        '200': {description: Local storage, identity configuration and route names only}
+  /v1/access/redeem:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties: {code: {type: string}}
+      responses:
+        '200': {description: Device ID and secret}
+        '403': {description: Not redeemable}
+  /v1/access/revoke:
+    post:
+      responses:
+        '200': {description: Device disconnected}
+  /v1/access/refresh:
+    post:
+      responses:
+        '200': {description: New device secret}
+  /v1/capabilities:
+    get:
+      responses:
+        '200': {description: Available models, pause, personal context policy, allowance}
+  /v1/usage:
+    get:
+      responses:
+        '200': {description: Daily input and output totals, remaining and reset in Unix milliseconds}
+  /v1/chat/cancel:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties: {id: {type: string}}
+      responses:
+        '200': {description: Whether an active request was cancelled}
+  /v1/chat/stream:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Request'}
+      responses:
+        '200':
+          description: UTF-8 SSE. Each data line carries one Event. Only completed indicates success.
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '400': {description: Invalid contract}
+        '401': {description: Sign in required}
+        '403': {description: Private invitation required}
+        '409': {description: Busy}
+        '413': {description: Too large}
+        '422': {description: Restricted content}
+        '429': {description: Duplicate or limit}
+        '503': {description: Disabled}
+components:
+  securitySchemes:
+    google: {type: http, scheme: bearer, bearerFormat: Firebase ID token}
+    device: {type: apiKey, in: header, name: x-device}
+  schemas:
+    Request:
+      type: object
+      additionalProperties: false
+      required: [id,provider,model,locale,question,history,context,policy,consent,proposals]
+      properties:
+        id: {type: string, pattern: '^[A-Za-z0-9_-]{12,64}$'}
+        provider: {enum: [openai,gemini]}
+        model: {const: standard}
+        locale: {type: string, maxLength: 24}
+        question: {type: string, minLength: 1, maxLength: 3000}
+        history:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            additionalProperties: false
+            required: [role,text]
+            properties:
+              role: {enum: [user,assistant]}
+              text: {type: string, minLength: 1, maxLength: 3000}
+        context:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            additionalProperties: false
+            required: [type,value]
+            properties:
+              type: {enum: [routine,label,goals,budget,week,memory]}
+              value: {type: string, maxLength: 1800}
+        policy: {const: 1}
+        consent: {const: true}
+        proposals: {type: boolean}
+    Event:
+      type: object
+      required: [id,seq,type,data]
+      properties:
+        id: {type: string}
+        seq: {type: integer, minimum: 1}
+        type: {enum: [start,text,proposal,usage,completed,failure,cancelled]}
+        data: {}
+    Proposal:
+      type: object
+      additionalProperties: false
+      required: [minutes,reason]
+      properties:
+        minutes: {type: integer,minimum: 1,maximum: 60}
+        reason: {type: string,minLength: 1,maxLength: 240}
