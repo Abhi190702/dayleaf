@@ -16,7 +16,7 @@ internal object QwenFile {
     const val size = 977184032L
     const val sha = "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
     const val url = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
-    const val headroom = 160000000L
+    const val headroom = 1120000000L
     fun allowed(url: URL): Boolean {
         val host = url.host.lowercase()
         return url.protocol == "https" && url.userInfo == null &&

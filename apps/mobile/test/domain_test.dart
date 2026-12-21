@@ -147,10 +147,15 @@ void main() {
       expect(reminderTimes(j), isEmpty);
     },
   );
-  test('identity only never grants plan use', () {
-    expect(allowedPlan(['openid', 'profile', 'email']), false);
-    expect(allowedPlan(['resource.invoke']), false);
-    expect(planApproved, false);
+  test('legacy provider routes have no authority', () {
+    for (final route in ['plan', 'nano', 'gemini', 'openai', 'qwen']) {
+      final d = migrateOwner(
+        fresh()..['route'] = route,
+        'guest',
+        DateTime.now(),
+      );
+      expect(d['route'], 'offline');
+    }
   });
   test('one dose per occurrence and undo survives reopen', () {
     final j = sample(), s = j.propose().first, r = j.products.first;
@@ -249,18 +254,15 @@ void main() {
     expect(historyFor(thread, []), isEmpty);
     expect(urgent('my tongue is swelling'), isTrue);
   });
-  test('stream handles Hindi, duplicates and truncation', () async {
-    const line = 'data: {"seq":1,"type":"text","data":"नमस्ते","id":"q"}\n\n';
-    const end = 'data: {"seq":2,"type":"completed","id":"q"}\n\n';
-    Stream<List<int>> bytes(String s) =>
-        Stream.fromIterable(utf8.encode(s).map((b) => [b]));
+  test('prior private turns are dropped after an interruption', () {
     expect(
-      await decodeEvents(bytes(line + line + end), 'q').toList(),
-      hasLength(2),
-    );
-    await expectLater(
-      decodeEvents(bytes(line), 'q').drain<void>(),
-      throwsA(isA<GatewayProblem>()),
+      historyFor({
+        'messages': [
+          {'role': 'user', 'text': 'private'},
+          {'role': 'assistant', 'text': 'reply', 'interrupted': true},
+        ],
+      }, []),
+      isEmpty,
     );
   });
   test(

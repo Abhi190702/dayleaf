@@ -301,6 +301,7 @@ void main() {
             'state': 'Wish list',
             'cost': '400',
             'market': 'India',
+            'source': 'Synthetic store label',
             'priced': j.today,
             'variant': 'v1',
           }),

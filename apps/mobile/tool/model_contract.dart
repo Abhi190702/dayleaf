@@ -37,13 +37,13 @@ void main(List<String> args) {
     stdout.writeln(jsonEncode({'q': q, 'packet': result.prompt}));
     return;
   }
-  final picked = result.decode(File(args.single).readAsStringSync().trim());
+  final picked = result.decodeSet(File(args.single).readAsStringSync().trim());
   if (picked == null) {
     stdout.writeln('No accepted selection. Show Dayleaf calculations only.');
     exitCode = 2;
   } else {
     stdout.writeln(
-      'Validated selection · ${picked["tool"]} · ${picked["summary"]}',
+      'Validated selection · ${picked.map((f) => f["summary"]).join(" · ")}',
     );
   }
 }

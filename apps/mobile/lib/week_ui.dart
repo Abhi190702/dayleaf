@@ -123,7 +123,7 @@ extension _Week on _App {
               throw const FormatException();
             }
             final d = WeekDraft.build(
-              j,
+              original?.viewOf(j) ?? j,
               uid,
               WeekIntent(
                 start: form['start'] ?? '',
@@ -152,7 +152,7 @@ extension _Week on _App {
 
   Future<void> reviewWeek(WeekDraft draft) async {
     if (draft.owner != uid ||
-        draft.base != binding(j) ||
+        !draft.matches(j) ||
         !j.now().isBefore(draft.until)) {
       toast(
         'Your records changed or this preview expired. Start a fresh week.',
@@ -360,7 +360,8 @@ extension _Week on _App {
                           ],
                         ),
                         if (s['role'] != null)
-                          for (final r in j.choices(s['role'], selected))
+                          for (final r
+                              in d.viewOf(j).choices(s['role'], selected))
                             tile(
                               titleOf(r),
                               'Swap · owned',
@@ -421,7 +422,7 @@ extension _Week on _App {
           button('Regenerate', () {
             if (uid != d.owner) return;
             try {
-              final fresh = WeekDraft.build(j, uid, d.intent);
+              final fresh = WeekDraft.build(d.viewOf(j), uid, d.intent);
               back();
               reviewWeek(fresh);
             } on StateError catch (e) {

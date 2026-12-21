@@ -9,7 +9,7 @@ class LocalStatus {
   bool get active => map['active'] == true;
   int get bytes => map['bytes'] ?? 0;
   int get free => map['free'] ?? 0;
-  int get required => map['required'] ?? QwenBridge.size + 160000000;
+  int get required => map['required'] ?? QwenBridge.size + 1120000000;
   String get details {
     final metrics = map['metrics'] as Map? ?? {};
     return [
@@ -23,6 +23,30 @@ class LocalStatus {
       if (metrics['peakKb'] != null) 'Peak ${metrics["peakKb"]} KiB',
     ].join(' · ');
   }
+}
+
+// Bound the work per stream event, and tolerate ordinary short repetitions.
+bool loopingReply(String text) {
+  final tail = text.substring(math.max(0, text.length - 1200));
+  final tokens = tail
+      .toLowerCase()
+      .split(RegExp(r'[^a-z0-9\u0900-\u097f]+'))
+      .where((s) => s.isNotEmpty)
+      .toList();
+  final end = tokens.length;
+  for (int width = 1; width <= 12; width++) {
+    final span = width * (width == 1 ? 8 : 5);
+    if (end < span) continue;
+    bool repeats = true;
+    for (int k = end - 1; k >= end - span + width; k--) {
+      if (tokens[k] != tokens[k - width]) {
+        repeats = false;
+        break;
+      }
+    }
+    if (repeats) return true;
+  }
+  return false;
 }
 
 class QwenBridge {
@@ -67,9 +91,17 @@ class QwenBridge {
   }) async {
     if (_listeners.isNotEmpty) throw const PlatformExceptionMessage('busy');
     var buffer = '';
+    var loop = false;
     _listeners[id] = (text) {
       buffer += text;
-      if (structured) return;
+      if (structured || loop) return;
+      if (loopingReply(buffer)) {
+        loop = true;
+        unawaited(
+          channel.invokeMethod<void>('cancel', {'id': id}).catchError((_) {}),
+        );
+        return;
+      }
       // Hold back split control sequences, even when split across tokens.
       if (buffer.contains('<') ||
           buffer.trimLeft().startsWith('{') ||
@@ -85,6 +117,7 @@ class QwenBridge {
         'facts': facts,
         'history': history,
       });
+      if (loop) throw const PlatformExceptionMessage('repetition');
       if (!_listeners.containsKey(id)) {
         throw const PlatformExceptionMessage('cancelled');
       }
@@ -102,6 +135,9 @@ class QwenBridge {
         throw const PlatformExceptionMessage('format');
       }
       update(buffer.trim());
+    } catch (_) {
+      if (loop) throw const PlatformExceptionMessage('repetition');
+      rethrow;
     } finally {
       _listeners.remove(id);
     }
@@ -121,7 +157,9 @@ String qwenError(String? code) => switch (code) {
   'length' => 'Shorten your question or remove some selected facts.',
   'memory' => 'Close other apps or use offline guidance on this phone.',
   'cancelled' => 'Stopped. No changes applied.',
-  'missing' => 'Install the model first in AI connections.',
+  'missing' => 'Install the model first in On-device AI.',
+  'repetition' =>
+    'Qwen started repeating itself. Try a shorter question or start a new chat.',
   'integrity' =>
     'Wrong model file or failed checksum. Download the pinned file again.',
   'busy' => 'Another operation is finishing. Wait a moment and retry.',

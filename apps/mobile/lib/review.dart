@@ -310,6 +310,7 @@ extension _Review on _App {
         ),
       ], tinted: true),
       heading(span == 7 ? 'Your week' : 'Your review'),
+      if (dept == null && day(end) == j.today) ...trendWidgets(),
       if (span == 7 && dept == null && day(end) == j.today) ...[
         caption(progressNote(j)),
         if (report['checkIns'] > 0 || report['skip'] > 0)

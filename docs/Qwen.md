@@ -1,4 +1,6 @@
-# Qwen3 evidence for 1.1.0+2
+# Archived Qwen3 evidence for 1.1.0+2
+
+This historical report predates 1.2. Use [current results](Verification.md) and [current setup](Owner.md).
 
 The implementation is in [PR 2](https://github.com/Abhi190702/dayleaf/pull/2). This record separates device-specific checks from deterministic Dart tests. The version number alone never proves a release was published.
 

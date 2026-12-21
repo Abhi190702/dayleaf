@@ -11,7 +11,7 @@ def main():
     d.run()
     d.shell("svc", "wifi", "enable")
     d.locate("Ask")
-    d.locate("AI connections")
+    d.locate("On-device AI")
     d.locate("Download Qwen3", scroll=True)
     d.locate("Download now")
     q.until(lambda lines: any("of 977.2 MB" in x for x in lines))

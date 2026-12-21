@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import com.google.mlkit.genai.prompt.Generation
-import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -31,7 +29,6 @@ class MainActivity : FlutterFragmentActivity() {
         if (level >= 10) qwen?.release()
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var running: Job? = null
     private var permission: MethodChannel.Result? = null
     override fun onCreate(state: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -57,7 +54,6 @@ class MainActivity : FlutterFragmentActivity() {
         }
         MethodChannel(engine.dartExecutor.binaryMessenger,"dayleaf/device").setMethodCallHandler { call, result ->
             when(call.method) {
-                "cancel" -> { running?.cancel(); result.success(null) }
                 "permission" -> {
                     if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED){
                         permission=result
@@ -83,26 +79,6 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }catch(e:Exception){result.error("scan","Could not read image",null)}
                     Unit
-                }
-                "nano","download","generate" -> {
-                    if (running?.isActive==true) {result.error("busy","Busy",null);return@setMethodCallHandler}
-                    running=scope.launch{
-                        try{
-                            val model=Generation.getClient()
-                            try{
-                                if(call.method=="download") model.download().collect { }
-                                if(call.method=="generate"){
-                                    val text=model.generateContent(call.arguments as String).candidates.firstOrNull()?.text
-                                    if(text.isNullOrBlank())result.error("empty","No response",null) else result.success(text)
-                                }else result.success(when(model.checkStatus()){
-                                    FeatureStatus.AVAILABLE->"Ready"
-                                    FeatureStatus.DOWNLOADABLE->"Download required"
-                                    FeatureStatus.DOWNLOADING->"Downloading"
-                                    else->"Unavailable"
-                                })
-                            }finally{model.close()}
-                        }catch(e:Exception){result.error("nano","Device model unavailable",null)}
-                    }
                 }
                 else -> result.notImplemented()
             }

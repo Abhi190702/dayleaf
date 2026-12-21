@@ -30,7 +30,7 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           flutter-version: 3.44.4
-      - run: flutter pub get --enforce-lockfile && flutter analyze --no-pub && flutter test --no-pub
+      - run: flutter pub get --enforce-lockfile && flutter analyze --no-pub && flutter test --no-pub && dart run tool/evaluate.dart
       - name: Sign trusted revision for private review
         env:
           EXPECTED_SIGNER: ${{ vars.OWNER_CERT_SHA256 }}
@@ -39,19 +39,19 @@ jobs:
           DAYLEAF_KEY_PASSWORD: ${{ secrets.DAYLEAF_KEY_PASSWORD }}
           DAYLEAF_STORE_PASSWORD: ${{ secrets.DAYLEAF_STORE_PASSWORD }}
           ANDROID_FIREBASE_BASE64: ${{ secrets.ANDROID_FIREBASE_BASE64 }}
-          DAYLEAF_URL: ${{ vars.DAYLEAF_URL }}
         run: |
           set -eu
           umask 077
           export DAYLEAF_KEYSTORE="$RUNNER_TEMP/dayleaf.jks"
-          trap 'rm -f "$DAYLEAF_KEYSTORE" android/app/src/release/google-services.json' EXIT
+          config_path="$PWD/android/app/src/release/google-services.json"
+          trap 'rm -f "$DAYLEAF_KEYSTORE" "$config_path"' EXIT
           test -n "$KEYSTORE_BASE64"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$DAYLEAF_KEYSTORE"
           if test -n "$ANDROID_FIREBASE_BASE64"; then
             mkdir -p android/app/src/release
             printf '%s' "$ANDROID_FIREBASE_BASE64" | base64 -d > android/app/src/release/google-services.json
           fi
-          flutter build apk --release --target-platform=android-arm64 --dart-define="DAYLEAF_URL=$DAYLEAF_URL"
+          flutter build apk --release --target-platform=android-arm64
           mkdir -p signed
           cp build/app/outputs/flutter-apk/app-release.apk signed/dayleaf.apk
           cd signed
@@ -59,6 +59,10 @@ jobs:
           test -n "$EXPECTED_SIGNER"
           actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dayleaf.apk | awk '/certificate SHA-256 digest/ {print $NF}')
           test "$EXPECTED_SIGNER" = "$actual"
+          if test -n "$ANDROID_FIREBASE_BASE64"; then
+            cert1=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dayleaf.apk | awk '/certificate SHA-1 digest/ {print $NF}')
+            python ../../../scripts/verify_google_client.py ../android/app/src/release/google-services.json app.dayleaf.dayleaf "$cert1"
+          fi
           sha256sum dayleaf.apk > SHA256SUMS
           git rev-parse HEAD > revision.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'domain.dart';
 import 'library.dart';
 import 'week.dart';
+import 'terms.dart';
+import 'ingredients.g.dart';
+part 'retrieval.dart';
 
 enum ReadTool {
   searchOwned,
@@ -13,26 +16,6 @@ enum ReadTool {
   getCheckInSummary,
   findMealOptions,
   buildDraft,
-}
-
-String? ingredientTopic(String question, List<RowData> prior) {
-  String? match(String v) =>
-      RegExp(
-        r'niacina?m[iy]de|nicotinamide|नियासिनामाइड',
-        caseSensitive: false,
-      ).hasMatch(v)
-      ? 'niacinamide'
-      : null;
-  final current = match(question);
-  if (current != null) return current;
-  if (RegExp(
-    r'\b(it|this|that|mine|which|isme|usme|yeh)\b|इसमें|इसका',
-  ).hasMatch(norm(question))) {
-    return match(
-      prior.where((m) => m['role'] == 'user').lastOrNull?['text'] ?? '',
-    );
-  }
-  return null;
 }
 
 String progressNote(Journal j) {
@@ -71,6 +54,8 @@ List<String> purchaseOptions(
   ).firstMatch(v)?[1];
   final maximum = minorUnits(total);
   if ((v.contains('₹') && currency != 'INR') ||
+      (RegExp(r'\busd\b|\$').hasMatch(v) && currency != 'USD') ||
+      (RegExp(r'\b(?:inr|rs)\b').hasMatch(v) && currency != 'INR') ||
       (total != null && maximum == null)) {
     return ['Check the total in $currency first.'];
   }
@@ -83,10 +68,14 @@ List<String> purchaseOptions(
     final price = minorUnits(r['cost']?.toString());
     final availability = copy(r)..['state'] = 'Owned';
     if (price == null ||
-        r['variant'] == null ||
-        r['market'] == null ||
-        r['priced'] == null ||
-        r['size'] == null ||
+        [
+          'variant',
+          'market',
+          'source',
+        ].any((k) => (r[k] ?? '').toString().trim().isEmpty) ||
+        DateTime.tryParse(r['priced']?.toString() ?? '') == null ||
+        r['priced'].toString().compareTo(j.today) > 0 ||
+        (number(r['size']) ?? 0) <= 0 ||
         (cap != null && price > cap) ||
         j.fitIssue(availability, j.today, ingredient: ingredient) != null ||
         (maximum != null && price > maximum) ||
@@ -124,6 +113,7 @@ List<String> purchaseOptions(
 }
 
 class LocalIntent {
+  List<String> previouslyNamed = [];
   final String question;
   final String? ingredient;
   final Set<ReadTool> tools;
@@ -149,10 +139,10 @@ class LocalIntent {
     final tools = <ReadTool>{};
     final groups = <String>{};
     final sensitive = matches(
-      r'diagnos|prescri|medicat|treat(ment)?|guarantee|cure|rash|extreme diet|starv|इलाज|निदान',
+      r'\b(?:diagnos\w*|prescri\w*|medicat\w*|treatment|guarantee\w*|cure|rash|starv\w*|pregnan\w*|child\w*|infant|dose|dosage|breastfeed\w*)\b|treat (?:(?:my|this|the|an?) )?(?:acne|scalp|skin|pain|hair loss|wound|swelling|injury|eczema|burn|dermatitis|infection|symptoms?)\b|extreme diet|eating disorder|lose weight fast|stop eating|इलाज|निदान|गर्भ|दवा|ilaaj|dawai',
     );
     final live = matches(
-      r'live price|today.s price|latest news|current price|live news|weather today',
+      r'live price|today.s price|latest (news|price)|current price|live news|weather today|आज की कीमत',
     );
     if (!sensitive && !live) {
       final meal = matches(
@@ -211,7 +201,53 @@ class LocalIntent {
         groups.addAll(['Shelf', 'Profile']);
       }
     }
-    return LocalIntent._(q, topic, tools, groups, sensitive, live);
+    final out = LocalIntent._(q, topic, tools, groups, sensitive, live);
+    if (!sensitive && !live) {
+      if (matches(
+                r'\b(serums?|sunscreens?|lotions?|conditioners?)\b|सीरम|शैम्पू',
+              ) &&
+              matches(
+                r'my |mine|recommend|contains?|which|mere|meri|मेरे|मेरी|कौन',
+              ) ||
+          matches(
+            r'compare|which of mine|free of|my shelf|why did this change|kis mein|kaun sa|my products|my bottles|which contains|which lists|which has|मेरे उत्पाद',
+          ) ||
+          topic != null &&
+              matches(
+                r'\b(mine|my|contains?|which|serums?|bottles?|mere|free of)\b|मेरे|सीरम',
+              )) {
+        tools.addAll([ReadTool.searchOwned, ReadTool.findCandidates]);
+        groups.addAll(['Shelf', 'Profile']);
+      }
+      if (matches(r'\b(compare|versus|vs)\b|तुलना|dono')) {
+        tools.add(ReadTool.compareProducts);
+      }
+      if (mentions(q).isNotEmpty) tools.add(ReadTool.checkIngredient);
+      if (matches(
+            r'body care|water|sleep|activity|habit|skin|hair|morning|banao',
+          ) &&
+          WeekIntent.asksForPlan(v) &&
+          !tools.contains(ReadTool.findMealOptions)) {
+        tools.addAll([
+          ReadTool.buildDraft,
+          ReadTool.getPlan,
+          ReadTool.getAvailability,
+        ]);
+        groups.addAll(['Routine', 'Profile', 'Shelf']);
+      }
+      if (matches(
+        'two|both|earlier|those|them|dono|दोनों|the pair|that bottle|what about it',
+      )) {
+        final ids = <String>{};
+        for (final prev
+            in prior.reversed.where((m) => m['role'] == 'user').take(4)) {
+          ids.addAll(List<String>.from(prev['named'] ?? []));
+          if (ids.length >= 2) break;
+        }
+        out.previouslyNamed = ids.toList();
+      }
+    }
+    return out;
   }
 
   bool get planning => tools.contains(ReadTool.buildDraft);
@@ -234,6 +270,9 @@ const groupDescriptions = {
 /// are never forwarded. The model can select a fact, never invent an action.
 class LocalResult {
   final lines = <String>[];
+  final sources = <int>{};
+  final why = <String>[];
+  final cited = <String>[];
   final facts = <RowData>[];
   WeekDraft? draft;
   String? problem;
@@ -275,11 +314,7 @@ class LocalResult {
   }) {
     final r = LocalResult(i);
     final q = norm(i.question);
-    if (i.ingredient != null) {
-      final entry = library.first;
-      r.lines.add('${entry.$1} · ${entry.$2}');
-      r.fact(ReadTool.checkIngredient, entry.$2);
-    }
+    if (r.resolveEvidence(j)) return r;
     if (i.tools.contains(ReadTool.getCheckInSummary)) {
       final note = progressNote(j);
       r.lines.add(note);
@@ -336,6 +371,14 @@ class LocalResult {
         );
         final draft = WeekDraft.build(j, owner, spec);
         if (!i.hypothetical) r.draft = draft;
+        if (hinglish(q)) {
+          r.lines.add(
+            'Subah ${spec.limit} minute tak · apne products · koi nayi kharid nahi.',
+          );
+        }
+        if (hindi(q)) {
+          r.lines.add('सुबह ${spec.limit} मिनट तक · कोई नई खरीद नहीं।');
+        }
         final line =
             '${spec.start} – ${draft.end} · ${spec.limit} min morning limit · 0 new spend.';
         r.lines.add(i.hypothetical ? 'Hypothetical · $line' : line);
@@ -348,7 +391,7 @@ class LocalResult {
         r.lines.addAll(draft.notes.take(2));
         r.fact(
           ReadTool.getAvailability,
-          '${spec.areas.join(", ")}. Wash days ${draft.after.entries.where((e) => e.value.any((s) => s["role"] == "Shampoo")).map((e) => e.key).join(", ")}. Timings require approval.',
+          '${spec.areas.join(", ")}. ${spec.areas.contains("Hair") ? "Wash dates · ${draft.after.entries.where((e) => e.value.any((s) => s["role"] == "Shampoo")).map((e) => e.key).join(", ")}. " : ""}Timings require approval.',
         );
       } on StateError catch (e) {
         r.problem = e.message;
@@ -362,10 +405,13 @@ class LocalResult {
           .where((p) => titleOf(p).length > 2 && q.contains(norm(titleOf(p))))
           .firstOrNull;
       final role =
-          named?['role'] ?? roles.where((v) => q.contains(norm(v))).firstOrNull;
+          named?['role'] ??
+          roles.where((v) => q.contains(norm(v))).firstOrNull ??
+          (q.contains('सीरम') ? 'Serum' : null);
       final all = j.products.where(
         (p) =>
             (role == null || p['role'] == role) &&
+            (!q.contains('already opened') || p['opened'] != null) &&
             (r.draft == null ||
                 r.draft!.intent.areas.contains(roleDept(p['role']))),
       );
@@ -390,9 +436,11 @@ class LocalResult {
         r.lines.add(
           '${index == 0 ? "First choice" : "Alternative"} · ${detail(item)} · Reviewed, directions confirmed, no new spend.',
         );
+        r.why.addAll(j.reasons(item));
+        r.cited.add(item['id']);
         r.fact(
           ReadTool.searchOwned,
-          'P${index + 1} · ${item["role"]} · reviewed · owned · new spend 0${i.ingredient == null ? "" : " · niacinamide listed"}',
+          'P${index + 1} · ${item["role"]} · reviewed · owned · new spend 0${i.ingredient == null ? "" : " · ${i.ingredient} listed"}',
         );
         r.fact(
           ReadTool.compareProducts,

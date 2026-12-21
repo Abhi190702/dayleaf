@@ -80,7 +80,7 @@ def pick_file():
     raise RuntimeError("Model not found in the Android document picker")
 
 
-def submit(question):
+def compose(question):
     # Flutter's empty EditText can have no accessibility hint. The intro
     # copy also starts with "Ask anything". Target the row between its icons.
     d.locate("Scan printed text", False)
@@ -97,6 +97,10 @@ def submit(question):
     if "mInputShown=true" in d.shell("dumpsys","input_method"):
         d.shell("input","keyevent","4")
         time.sleep(1)
+
+
+def submit(question):
+    compose(question)
     d.locate("Send", exact=True)
 
 
@@ -131,7 +135,7 @@ def exercise():
     d.adb("push", str(model), "/sdcard/Download/DayleafQA.litertlm")
     d.shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/DayleafQA.litertlm")
     d.locate("Ask")
-    d.locate("AI connections")
+    d.locate("On-device AI")
     d.locate("Import model file",scroll=True)
     pick_file()
     until(lambda texts: any("Load and test Qwen3" in x for x in texts))

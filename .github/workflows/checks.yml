@@ -8,24 +8,15 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  gateway:
+  privacy:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: services/ai-gateway
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24.16.0
-      - run: npm ci
-      - run: npx prettier --check src test
-      - run: npm run check
-      - run: npm test
       - run: python scripts/check_migration.py
-        working-directory: .
+      - run: python scripts/knowledge.py --check
+      - run: python scripts/scenarios.py --check
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -64,9 +55,10 @@ jobs:
           name: dayleaf-android-${{ github.sha }}
           path: apps/mobile/artifact
           retention-days: 14
-      - run: dart format --output=none --set-exit-if-changed lib integration_test test
+      - run: dart format --output=none --set-exit-if-changed lib integration_test test tool
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
+      - run: dart run tool/evaluate.dart
       - run: cd android && ./gradlew :app:testDebugUnitTest
       - name: Enable KVM for disposable test phone
         run: |
