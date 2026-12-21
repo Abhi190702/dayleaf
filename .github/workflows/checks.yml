@@ -54,7 +54,8 @@ jobs:
         run: flutter build apk --debug --no-pub
       - run: |
           mkdir -p artifact
-          cp build/app/outputs/flutter-apk/app-debug.apk artifact/dayleaf-1.0.0-1-test.apk
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml | tr '+' '-')
+          cp build/app/outputs/flutter-apk/app-debug.apk "artifact/dayleaf-$version-debug.apk"
           cd artifact
           sha256sum *.apk > SHA256SUMS
           git rev-parse HEAD > revision.txt
@@ -75,4 +76,4 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: python scripts/device.py apps/mobile/artifact/dayleaf-1.0.0-1-test.apk
+          script: ANDROID_SERIAL=emulator-5554 python scripts/device.py $(find apps/mobile/artifact -name '*.apk' -print -quit)

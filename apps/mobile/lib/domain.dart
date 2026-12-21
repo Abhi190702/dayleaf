@@ -152,7 +152,13 @@ Set<String> reminderTimes(Journal j) {
       final h =
           int.tryParse(j.data['hour${step["slot"]}'] ?? '') ??
           [8, 13, 20][periods.indexOf(step['slot'])];
-      add(d, h);
+      final time = step['at'];
+      if (time is String &&
+          RegExp(r'^(0[7-9]|1[0-9]|2[01]):[0-5][0-9]$').hasMatch(time)) {
+        add(d, int.parse(time.substring(0, 2)), int.parse(time.substring(3)));
+      } else {
+        add(d, h);
+      }
     }
     if (alerts.contains('Check-in') &&
         j.enabled.isNotEmpty &&
@@ -214,6 +220,7 @@ class Journal {
 
   String? blocked(RowData r, String date, {bool suggest = true}) {
     if (r['state'] != 'Owned') return r['state'] ?? 'Unavailable';
+    if (r['reaction'] != null) return 'Reaction recorded · keep paused';
     if (left(r) == 0) return 'Empty';
     if ((limit(r) ?? '9999').compareTo(date) <= 0) {
       return 'At or past date limit';
@@ -243,6 +250,14 @@ class Journal {
     final issue = blocked(r, date, suggest: false);
     if (issue != null) return issue;
     if (r['cleared'] != true) return 'Check directions and frequency';
+    if (logs.any(
+      (l) =>
+          l['dept'] == roleDept(r['role'] ?? 'Other') &&
+          l['comfort'] == 'Uncomfortable' &&
+          l['date'].compareTo(day(offset(now(), -7))) >= 0,
+    )) {
+      return 'Review recent discomfort';
+    }
     if (ingredient != null && ingredient.trim().isNotEmpty) {
       final result = labelMatch(r, ingredient);
       if (result != 'Listed') return result;
@@ -354,6 +369,14 @@ class Journal {
 
   List<RowData> scheduled(String date) {
     final result = plan(date).where((s) => due(s, date)).toList();
+    final RowData calendar = data['calendar']?[date] ?? <String, dynamic>{};
+    for (final change in calendar.entries) {
+      result.removeWhere((s) => s['id'] == change.key);
+      final RowData? s = change.value;
+      if (s != null && enabled.contains(s['dept']) && s['paused'] != true) {
+        result.add(s);
+      }
+    }
     for (final e in events.values) {
       if (e['status'] == 'Moved' &&
           e['target'] == date &&
@@ -376,11 +399,14 @@ class Journal {
     return result;
   }
 
-  List<RowData> propose({int? cap, String? start}) {
+  List<RowData> propose({int? cap, String? start, bool occurrence = false}) {
     final from = start ?? today;
     final old = plan(from);
     final steps = old
-        .where((s) => s['locked'] == true || s['custom'] == true)
+        .where(
+          (s) =>
+              s['locked'] == true || s['custom'] == true || s['paused'] == true,
+        )
         .map(copy)
         .toList();
     final depts = <String>{
@@ -403,14 +429,18 @@ class Journal {
       String? role,
       bool wash = false,
     }) {
-      final used = steps
-          .where(
-            (s) =>
-                s['slot'] == slot &&
-                s['paused'] != true &&
-                enabled.contains(s['dept']),
-          )
-          .fold<int>(0, (n, s) => n + int.parse(s['minutes']));
+      final intended = wash ? p['wash'] : p['days'];
+      var used = 0;
+      for (int i = 0; i < (occurrence ? 1 : 28); i++) {
+        final d = offset(DateTime.parse(from), i);
+        if (!intended.contains(week[d.weekday - 1])) continue;
+        used = max(
+          used,
+          steps
+              .where((s) => s['slot'] == slot && due(s, day(d)))
+              .fold<int>(0, (n, s) => n + int.parse(s['minutes'])),
+        );
+      }
       if (used + minutes > (cap ?? int.tryParse(p[slot] ?? '') ?? 5) ||
           steps.any(
             (s) => s['dept'] == dept && s['name'] == name && s['slot'] == slot,
@@ -437,6 +467,7 @@ class Journal {
         'minutes': '$minutes',
         'dept': dept,
         'start': from,
+        'role': ?role,
         'mode': wash ? 'Wash days' : 'Weekdays',
         'days': [...days],
         'item': item?['id'],

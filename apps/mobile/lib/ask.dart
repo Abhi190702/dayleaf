@@ -128,6 +128,8 @@ extension _Ask on _App {
   void newChat({bool temp = false}) {
     stop();
     using.clear();
+    localAccess.clear();
+    pendingWeek = null;
     composer.clear();
     data.remove('activeThread');
     temporary = temp
@@ -426,9 +428,49 @@ extension _Ask on _App {
       localSearch(q);
       return;
     }
-    final facts = contextChoices(
-      j,
-    ).where((v) => using.contains(jsonEncode(v))).toList();
+    final target = j;
+    LocalResult? local;
+    if (route == 'qwen') {
+      final intent = LocalIntent.detect(
+        q,
+        rows(currentThread()?['messages']),
+        hasDraft: pendingWeek != null,
+      );
+      if (intent.sensitive || intent.live) {
+        await confirm(
+          intent.live ? 'Offline only' : 'Get qualified guidance',
+          intent.live
+              ? 'Qwen cannot verify current information. Check an up-to-date source.'
+              : 'Dayleaf cannot diagnose, prescribe, confirm a cause or guarantee safety. Discuss treatment decisions with a qualified professional.',
+          yes: 'Close',
+        );
+        return;
+      }
+      if (intent.targeted) {
+        final missing = intent.groups.difference(localAccess);
+        if (missing.isNotEmpty) {
+          if (!await confirm(
+            'Use local records?',
+            [
+              for (final group in missing)
+                '$group · ${groupDescriptions[group]}',
+              'For related questions in this chat only. Qwen sees a short summary on this phone. Manage access in Use my records.',
+            ].join('\n\n'),
+            yes: 'Allow for this chat',
+          )) {
+            return;
+          }
+          if (j0 != target || sending || route != 'qwen') return;
+          localAccess.addAll(missing);
+        }
+        local = LocalResult.read(intent, j, uid, previous: pendingWeek);
+      }
+    }
+    final facts = route == 'qwen'
+        ? local?.facts ?? <RowData>[]
+        : contextChoices(
+            j,
+          ).where((v) => using.contains(jsonEncode(v))).toList();
     final history = historyFor(currentThread(), facts);
     final key = id();
     final body = {
@@ -448,7 +490,6 @@ extension _Ask on _App {
       toast('Start a new chat or remove some context.');
       return;
     }
-    final target = j;
     if (route != 'qwen' &&
         !await confirm(
           'Send to ${routeNames[route]}?',
@@ -487,21 +528,66 @@ extension _Ask on _App {
     try {
       RowData? change;
       if (route == 'qwen') {
-        final compact = List<RowData>.from(history);
-        final packet = facts.isEmpty ? '' : jsonEncode(facts);
-        while (compact.isNotEmpty &&
-            utf8.encode(q + packet + jsonEncode(compact)).length > 1600) {
-          compact.removeRange(0, math.min(compact.length, 2));
+        if (local != null) {
+          if (utf8.encode(q + local.prompt).length > 1350) {
+            throw const PlatformExceptionMessage('length');
+          }
+          RowData? selected;
+          for (
+            var attempt = 0;
+            attempt < 2 && local.facts.isNotEmpty;
+            attempt++
+          ) {
+            var output = '';
+            final instruction = attempt == 0
+                ? 'Select the most relevant fact for this request.'
+                : 'Repair the format. Choose one of the provided records.';
+            await localQwen.generate(
+              key,
+              '$instruction Return only JSON with keys "tool" and "ref" copied from one fact. Request: $q',
+              [],
+              local.prompt,
+              (s) {
+                output = s;
+              },
+            );
+            if (key != requestId || j0 != target) return;
+            selected = local.decode(output);
+            if (selected != null) break;
+          }
+          response['tool'] = true;
+          response['source'] = local.intent.ingredient;
+          response['access'] = local.intent.groups.toList();
+          response['text'] = [
+            if (selected != null)
+              'Qwen highlighted · ${selected["summary"]}'
+            else
+              'Dayleaf checks · No verified model selection.',
+            ...local.lines,
+            ?local.problem,
+          ].join('\n\n');
+          if (local.draft != null) {
+            pendingWeek = local.draft;
+            response['weekKey'] = local.draft!.key;
+          }
+          if (local.problem != null) response['editor'] = true;
+        } else {
+          final compact = List<RowData>.from(history);
+          final packet = facts.isEmpty ? '' : jsonEncode(facts);
+          while (compact.isNotEmpty &&
+              utf8.encode(q + packet + jsonEncode(compact)).length > 1600) {
+            compact.removeRange(0, math.min(compact.length, 2));
+          }
+          if (utf8.encode(q + packet).length > 1600) {
+            throw const PlatformExceptionMessage('length');
+          }
+          await localQwen.generate(key, q, compact, packet, (text) {
+            if (key != requestId || j0 != target) return;
+            response['text'] = text;
+            redraw();
+            scrollEnd();
+          });
         }
-        if (utf8.encode(q + packet).length > 1600) {
-          throw const PlatformExceptionMessage('length');
-        }
-        await localQwen.generate(key, q, compact, packet, (text) {
-          if (key != requestId || j0 != target) return;
-          response['text'] = text;
-          redraw();
-          scrollEnd();
-        });
       } else if (route == 'plan') {
         final h = client = HttpClient();
         await for (final chunk in PlanAccess(uid).generate(h, body)) {
@@ -578,24 +664,47 @@ extension _Ask on _App {
   void records() => page(
     'Use my records',
     (update) => [
-      caption(
-        'Only checked facts can leave your device with this question. Removing a fact also drops history generated with that context.',
-      ),
-      for (final r in contextChoices(j))
-        CheckboxListTile(
-          title: Text(r['type']),
-          subtitle: Text(r['value']),
-          value: using.contains(jsonEncode(r)),
-          onChanged: (x) {
-            if (x == true) {
-              using.add(jsonEncode(r));
-            } else {
-              using.remove(jsonEncode(r));
-            }
-            redraw();
-          },
+      if (route == 'qwen') ...[
+        caption(
+          'Allow summaries for related questions on this phone. Uncheck to exclude them and discard pending drafts.',
         ),
-      if (temporary == null)
+        for (final g in groupDescriptions.entries)
+          CheckboxListTile(
+            value: localAccess.contains(g.key),
+            title: Text(g.key),
+            subtitle: Text(g.value),
+            onChanged: sending
+                ? null
+                : (v) {
+                    if (v == true) {
+                      localAccess.add(g.key);
+                    } else {
+                      localAccess.remove(g.key);
+                      pendingWeek = null;
+                    }
+                    redraw();
+                  },
+          ),
+      ] else ...[
+        caption(
+          'Only checked facts can leave your device with this question. Removing a fact also drops history generated with that context.',
+        ),
+        for (final r in contextChoices(j))
+          CheckboxListTile(
+            title: Text(r['type']),
+            subtitle: Text(r['value']),
+            value: using.contains(jsonEncode(r)),
+            onChanged: (x) {
+              if (x == true) {
+                using.add(jsonEncode(r));
+              } else {
+                using.remove(jsonEncode(r));
+              }
+              redraw();
+            },
+          ),
+      ],
+      if (temporary == null && route != 'qwen')
         button('Save a preference', () async {
           final x = await askText('Remember locally');
           if (x != null) {
@@ -607,6 +716,8 @@ extension _Ask on _App {
         tile(x, 'Forget preference', Icons.delete_outline, () {
           data['preferences'].remove(x);
           using.clear();
+          localAccess.clear();
+          pendingWeek = null;
           save();
         }),
     ],
@@ -672,6 +783,8 @@ extension _Ask on _App {
               stop();
               temporary = null;
               using.clear();
+              localAccess.clear();
+              pendingWeek = null;
               data['activeThread'] = r['id'];
               composer.text = r['draft'] ?? '';
               save();
@@ -769,7 +882,29 @@ extension _Ask on _App {
                 ],
                 for (final (i, m) in messages.indexed)
                   panel([
+                    if (m['tool'] == true)
+                      caption(
+                        'Checked on this phone · ${(m["access"] as List).join(" · ")}',
+                      ),
                     SelectableText(m['text'], style: t.textTheme.bodyLarge),
+                    if (m['source'] == 'niacinamide')
+                      TextButton(
+                        onPressed: () => launchUrl(
+                          Uri.parse(library.first.$4),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: Text(
+                          '${library.first.$3} · Reviewed 20 Dec 2026',
+                        ),
+                      ),
+                    if (m['weekKey'] != null &&
+                        pendingWeek?.key == m['weekKey'])
+                      button(
+                        'Review seven days',
+                        () => reviewWeek(pendingWeek!),
+                      ),
+                    if (m['editor'] == true)
+                      button('Open week editor', () => weekEditor()),
                     if (m['interrupted'] == true && !sending) ...[
                       caption(m['error'] ?? 'Interrupted'),
                       TextButton(

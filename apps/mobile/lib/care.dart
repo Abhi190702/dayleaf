@@ -45,12 +45,11 @@ extension _Care on _App {
     ];
   }
 
-  bool apply(List<RowData> steps, String start, {String? base}) {
+  Future<bool> apply(List<RowData> steps, String start, {String? base}) async {
     try {
-      j.approve(steps, start, base: base);
-      save();
-      alarms();
-      return true;
+      final staged = Journal(copy(data), clock: j.now)
+        ..approve(steps, start, base: base);
+      return durable(staged.data);
     } on StateError catch (e) {
       toast(e.message);
       return false;
@@ -97,8 +96,8 @@ extension _Care on _App {
           work = j.propose(cap: 2, start: start);
           update();
         }, secondary: true),
-        button('Use this plan', () {
-          if (apply(work, start, base: base)) {
+        button('Use this plan', () async {
+          if (await apply(work, start, base: base)) {
             final applied = j.revision;
             back();
             if (initial) completeSetup();
@@ -301,6 +300,7 @@ extension _Care on _App {
     if (j.enabled.isNotEmpty) ...[
       heading('Your routines'),
       button('Edit routine', () => preview(j.plan(from))),
+      ...weekActions(),
       button(
         'Suggest a plan',
         () => preview(j.propose(start: from)),
@@ -345,6 +345,7 @@ extension _Care on _App {
           ),
         ...planCards(j.plan(from).where((s) => s['dept'] == d).toList()),
         button('Edit routine', () => preview(j.plan(from))),
+        ...weekActions(),
         button('Log $d', () => checkIn(d), secondary: true),
         heading('Linked products'),
         for (final r in j.products.where((r) => roleDept(r['role']) == d))

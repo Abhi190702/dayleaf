@@ -66,8 +66,10 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "reminders" -> {
                     val times = (call.arguments as List<*>).filterIsInstance<String>().toSet()
-                    Reminder.replace(this,times)
-                    result.success(null)
+                    val manager = getSystemService(NotificationManager::class.java)
+                    val enabled = manager.areNotificationsEnabled() && manager.getNotificationChannel("care")?.importance != NotificationManager.IMPORTANCE_NONE
+                    Reminder.replace(this, if(enabled) times else emptySet())
+                    result.success(enabled)
                 }
                 "label","barcode" -> scope.launch {
                     try{

@@ -391,6 +391,24 @@ extension _Shelf on _App {
           () => openAsk('How should I compare ${titleOf(r)} with what I own?'),
           secondary: true,
         ),
+        for (final label in [
+          'Does this fit?',
+          'Compare with mine',
+          'Use in a routine',
+        ])
+          tile(
+            label,
+            titleOf(r),
+            Icons.chat_bubble_outline,
+            () => openAsk('$label ${titleOf(r)}'),
+          ),
+        for (int n = 0; n < 7; n++)
+          if (j
+              .scheduled(day(offset(j.now(), n)))
+              .any((s) => s['item'] == r['id']))
+            caption(
+              'Planned · ${day(offset(j.now(), n))} · Stock unchanged until used.',
+            ),
         heading('Your experience'),
         Wrap(
           spacing: 8,
