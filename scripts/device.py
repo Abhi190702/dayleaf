@@ -42,10 +42,12 @@ def nodes():
     ]
 
 
-def locate(label, tap=True, scroll=False):
+def locate(label, tap=True, scroll=False, exact=False):
     for attempt in range(14):
         controls = nodes()
         for text, bounds in controls:
+            if exact and text.strip() != label:
+                continue
             # Flutter may merge an accessibility progress value into the period heading.
             if not any(re.sub(r"^\d+(?:[.,]\d+)?%?,\s+", "", line.strip()).startswith(label)
                        for line in text.splitlines()):

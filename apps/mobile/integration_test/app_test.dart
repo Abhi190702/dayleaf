@@ -7,7 +7,11 @@ void main() {
   testWidgets('Fresh local install opens a hair-only profile', (tester) async {
     await app.main();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Use on this phone'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Use on this phone'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hair'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hair'));
     await tester.pumpAndSettle();

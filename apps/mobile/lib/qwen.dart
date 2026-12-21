@@ -18,6 +18,8 @@ class LocalStatus {
       if (metrics['loadMs'] != null) 'Load ${metrics["loadMs"]} ms',
       if (metrics['firstMs'] != null) 'First text ${metrics["firstMs"]} ms',
       if (metrics['elapsedMs'] != null) 'Total ${metrics["elapsedMs"]} ms',
+      if (metrics['decodeRate'] is num)
+        '${(metrics['decodeRate'] as num).toStringAsFixed(1)} tokens/s',
       if (metrics['peakKb'] != null) 'Peak ${metrics["peakKb"]} KiB',
     ].join(' · ');
   }
@@ -216,7 +218,7 @@ class _QwenPanelState extends State<QwenPanel> {
             else if (mode != 'checking') ...[
               small,
               const Text(
-                'One optional 977.2 MB file. Chat stays on this phone. Answers can be wrong.',
+                'One optional 977.2 MB file. Allow another 1 GB for runtime caches. Chat stays on this phone. Answers can be wrong.',
               ),
               Text(
                 '${mb(s.free)} MB free · ${s.installed ? "${mb(s.bytes)} MB installed" : "${mb(s.required)} MB needed to download"}',

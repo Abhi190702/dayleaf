@@ -33,6 +33,7 @@ def preflight():
     require(os.environ["GITHUB_REF"] == "refs/heads/main" and os.environ["GITHUB_SHA"] == revision, "wrong ref")
     require(api("/commits/main")["sha"] == revision, "main changed")
     require(preview in {"test", "experimental"}, "test releases only")
+    require(api("/commits/" + revision)["sha"] == revision, "commit missing")
     matches = [r for r in records("/releases") if r["tag_name"] == tag]
     require(len(matches) <= 1, "multiple releases for same tag")
     if matches:

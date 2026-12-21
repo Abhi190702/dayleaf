@@ -46,7 +46,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code,names,grants)
         if (code==712) {
-            permission?.success(grants.firstOrNull()==0)
+            permission?.success(grants.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
             permission=null
         }
     }
@@ -59,7 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
             when(call.method) {
                 "cancel" -> { running?.cancel(); result.success(null) }
                 "permission" -> {
-                    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=0){
+                    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED){
                         permission=result
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),712)
                     }else result.success(getSystemService(NotificationManager::class.java).areNotificationsEnabled())
@@ -136,6 +136,8 @@ class Reminder : BroadcastReceiver() {
         val times=prefs(c).getStringSet("times",emptySet())!!
         val action=i.action?:return
         if(action in times){
+            if (Build.VERSION.SDK_INT >= 33 &&
+                c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
             val manager=c.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel("care","Daily reminders",NotificationManager.IMPORTANCE_DEFAULT))
             val target=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)

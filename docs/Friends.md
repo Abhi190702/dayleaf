@@ -8,7 +8,7 @@ A preview installs as `app.dayleaf.dayleaf.preview`. Each test release uses temp
 
 ## Optional Qwen
 
-- In Ask, open AI connections. Keep at least 1.2 GB free plus room for Android, runtime caches and your records. Use Wi-Fi, keep the app open and choose Download Qwen3. If you already have the exact [publisher file](https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm), choose Import. A file kept in Downloads takes up additional space.
+- In Ask, open AI connections. Plan for about 2.2 GB free plus room for Android and your records. Cache sizes vary by device. Use Wi-Fi, keep the app open and choose Download Qwen3. If you already have the exact [publisher file](https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm), choose Import. A file kept in Downloads takes up additional space.
 - After verification tap **Load and test Qwen3**, then **Use Qwen3**. Try a new question and a follow-up in airplane mode after reopening the app. Review the route shown above the chat. Grant only relevant context, then ask for a week of five-minute mornings with reminders at 07:30. Inspect the dates, apply selected changes and find Undo in Care.
 - If space is low, clear the incomplete transfer or remove the model in AI connections. Your journal stays local. Choose Offline guidance to use the library and planner without inference. If a problem persists, share Android version, ABI and a redacted error with the owner. Never send raw logs, chats, private photos, backups or passwords.
 

@@ -1,8 +1,5 @@
 name: Android release size baseline
 on:
-  push:
-    branches: [codex/qwen3-offline-release]
-    paths: [.github/workflows/baseline.yml]
   workflow_dispatch:
 permissions:
   contents: read

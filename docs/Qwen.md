@@ -58,4 +58,6 @@ The old developer debug APK was 212,966,672 bytes, distributed in a 109,804,212 
 
 ## Android evidence
 
-The first engineering run and the first detached Google APIs attempt lacked space for the emulator partition. A separate device runner reclaims space before AVD creation. The existing personal AVD is outside these tests. Physical ARM64, hardware acceleration and live Google, Nano, ChatGPT plan, OpenAI and Gemini authorizations are unavailable. No cloud requests or production credentials are used to prove offline inference.
+The first engineering run and the first detached Google APIs attempt lacked space for the emulator partition. A separate device runner reclaims space before AVD creation. The existing personal AVD is outside these tests. The first Google APIs UI checks exposed a numeric prefix on the active period and an overlapping progress panel. The driver now taps an inactive selector only and verifies the count both before and after logging. The first post-build lint found the manifest's AppAuth activity missing from the app compile path. The app now explicitly depends on the plugin's AppAuth version and verifies notification permission before delivery.
+
+Physical ARM64, hardware acceleration and live Google, Nano, ChatGPT plan, OpenAI and Gemini authorizations are unavailable. No cloud requests or production credentials are used to prove offline inference.

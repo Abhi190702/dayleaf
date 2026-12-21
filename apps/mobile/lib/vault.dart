@@ -62,6 +62,43 @@ Future<RowData> openBox(List<int> bytes, SecretKey key) async {
       }
     }
   }
+  if (value.containsKey('calendar')) {
+    final days = value['calendar'];
+    if (days is! RowData) throw const FormatException();
+    for (final date in days.entries) {
+      if (day(DateTime.parse(date.key)) != date.key || date.value is! RowData) {
+        throw const FormatException();
+      }
+      for (final entry in (date.value as RowData).entries) {
+        final s = entry.value;
+        if (s == null) continue;
+        if (s is! RowData ||
+            entry.key != s['id'] ||
+            !modules.contains(s['dept']) ||
+            !periods.contains(s['slot']) ||
+            s['name'] is! String ||
+            s['minutes'] is! String ||
+            (int.tryParse(s['minutes']) ?? 0) < 1 ||
+            (s['at'] != null &&
+                (s['at'] is! String ||
+                    !RegExp(
+                      r'^(0[7-9]|1[0-9]|2[01]):[0-5][0-9]$',
+                    ).hasMatch(s['at'])))) {
+          throw const FormatException();
+        }
+      }
+    }
+  }
+  final receipt = value['receipt'];
+  if (receipt != null &&
+      (receipt is! RowData ||
+          receipt['key'] is! String ||
+          receipt['applied'] is! RowData ||
+          receipt['old'] is! RowData ||
+          receipt['meals'] is! RowData ||
+          receipt['wish'] is! List)) {
+    throw const FormatException();
+  }
   for (final e in value['events'].values) {
     if (e['snapshot'] is! Map || e['step'] is! String) {
       throw const FormatException();

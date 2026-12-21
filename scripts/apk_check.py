@@ -76,6 +76,7 @@ def inspect(apk, abi, package, version, certificate):
                 ("flutter_assets/", "flutter"), ("res/", "resources"), (".arsc", "resources")
             ] if key in n), "other")
             groups[group] = groups.get(group, 0) + entry.compress_size
+    require(not unaligned, "16 KiB ELF alignment failed " + repr(unaligned))
     print(apk.name, apk.stat().st_size, groups, "ELF below 16KiB", unaligned)
     return dict(file=apk.name, sha256=digest(apk), bytes=apk.stat().st_size,
                 signer_sha256=certificate, package=package, version=version_name, code=code,
@@ -90,6 +91,7 @@ def settings():
     require(re.fullmatch("v" + re.escape(version.split("+")[0]) + r"-rc\.[1-9]\d*", tag), "bad preview tag")
     require(re.fullmatch("[0-9a-f]{40}", revision) and output("git", "rev-parse", "HEAD") == revision, "wrong checkout")
     require(os.environ["GITHUB_REPOSITORY"] == "Abhi190702/dayleaf", "wrong repo")
+    require(os.environ["TARGETS"] in {"both", "x86_64"}, "bad target policy")
     abis = ["arm64-v8a", "x86_64"] if os.environ["TARGETS"] == "both" else ["x86_64"]
     return version, tag, revision, {f"dayleaf-{tag[1:]}-test-{abi}.apk": abi for abi in abis}
 

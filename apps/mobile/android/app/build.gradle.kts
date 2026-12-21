@@ -67,6 +67,8 @@ if (file("src/debug/google-services.json").exists() || file("src/release/google-
     apply(plugin = "com.google.gms.google-services")
 }
 dependencies {
+    // The app manifest directly declares AppAuth's HTTPS redirect activity.
+    implementation("net.openid:appauth:0.11.1")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     testImplementation("junit:junit:4.13.2")
     implementation("com.google.mlkit:genai-prompt:1.0.0")

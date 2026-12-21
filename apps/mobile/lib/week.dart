@@ -133,6 +133,24 @@ class WeekIntent {
     'newSpendLimitMinor': budget,
   };
   factory WeekIntent.read(RowData m) {
+    if (m['start'] is! String ||
+        m['morningMinutes'] is! int ||
+        m['schemaVersion'] is! int ||
+        ['hairDays', 'departments'].any(
+          (key) =>
+              m[key] is! List ||
+              (m[key] as List).any((x) => x is! String) ||
+              (m[key] as List).toSet().length != (m[key] as List).length,
+        ) ||
+        [
+          'skinTime',
+          'hairTime',
+          'from',
+          'to',
+        ].any((key) => m[key] != null && m[key] is! String) ||
+        (m['newSpendLimitMinor'] != null && m['newSpendLimitMinor'] is! int)) {
+      throw const FormatException('Incorrect constraint type.');
+    }
     if (m['schemaVersion'] != 2 ||
         m.length != 10 ||
         m.keys.any(
@@ -172,6 +190,9 @@ class WeekIntent {
           parsed.hairTime,
         ].whereType<String>().any((v) => !validMinute(v)) ||
         (parsed.budget ?? 0) < 0 ||
+        (parsed.budget ?? 0) > 99999999999 ||
+        (parsed.skinTime != null && parsed.skinTime!.compareTo('12:00') >= 0) ||
+        (parsed.hairTime != null && parsed.hairTime!.compareTo('17:00') < 0) ||
         (parsed.moveFrom == null) != (parsed.moveTo == null) ||
         [
           parsed.moveFrom,
@@ -512,7 +533,12 @@ class WeekDraft {
       }
       return;
     }
-    if (op.kind == WeekKind.create) return;
+    if (op.kind == WeekKind.create) {
+      if (!after.containsKey(op.ref) || op.value != true) {
+        throw const FormatException('Invalid plan target');
+      }
+      return;
+    }
     final key = op.ref.split('/');
     if (key.length != 2 || !after.containsKey(key.first)) {
       throw const FormatException();
@@ -583,7 +609,9 @@ class WeekDraft {
           continue;
         }
         final r = j.product(s['item']);
-        final why = r == null ? 'Missing bottle' : j.blocked(r, date);
+        final why = r == null
+            ? 'Missing bottle'
+            : j.blocked(r, date) ?? j.fitIssue(r, date);
         if (why != null ||
             r == null ||
             (s['role'] != null && s['role'] != r['role']) ||
@@ -704,7 +732,8 @@ RowData undoWeek(Journal j, String receipt) {
     }
   }
   for (final m in (r['meals'] as RowData).entries) {
-    if (jsonEncode(next['meals'][m.key]) == jsonEncode(m.value)) {
+    if (m.key.split(' ').first.compareTo(j.today) >= 0 &&
+        jsonEncode(next['meals'][m.key]) == jsonEncode(m.value)) {
       next['meals'].remove(m.key);
     }
   }

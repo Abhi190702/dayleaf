@@ -91,6 +91,8 @@ jobs:
           python scripts/apk_check.py stage --create
           echo "cert=$CERTIFICATE" >> "$GITHUB_OUTPUT"
           echo "sums=$(sha256sum stage/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Validate release lint on trusted code
+        run: cd android && ./gradlew :app:lintRelease
       - name: Archive immutable test bytes
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -67,6 +67,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib integration_test test
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
+      - run: cd android && ./gradlew :app:testDebugUnitTest
       - name: Enable KVM for disposable test phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -76,4 +77,10 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: ANDROID_SERIAL=emulator-5554 python scripts/device.py $(find apps/mobile/artifact -name '*.apk' -print -quit)
+          script: ANDROID_SERIAL=emulator-5554 python scripts/pr_device.py $(find apps/mobile/artifact -name '*.apk' -print -quit)
+      - name: Validate release plugin registry and lint
+        run: |
+          flutter build apk --release --config-only
+          git diff --exit-code pubspec.lock
+          cd android
+          ./gradlew :app:lintRelease

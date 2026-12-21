@@ -286,10 +286,11 @@ class LocalResult {
       r.fact(ReadTool.getCheckInSummary, note);
     }
     if (i.tools.contains(ReadTool.findMealOptions)) {
-      final meals = [
-        ...rows(j.data['recipes']),
-        ...catalog(),
-      ].where((m) => eligible(m, j.p)).take(3).toList();
+      final saved = rows(j.data['recipes']);
+      final meals = (saved.isEmpty ? catalog() : saved)
+          .where((m) => eligible(m, j.p))
+          .take(3)
+          .toList();
       r.lines.addAll(
         meals.map(
           (m) => '${m["name"]} · ${m["minutes"]} min · ${m["ingredients"]}',
