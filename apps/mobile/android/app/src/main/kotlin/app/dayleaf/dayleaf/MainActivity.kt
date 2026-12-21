@@ -22,6 +22,14 @@ import java.io.File
 import java.util.Calendar
 
 class MainActivity : FlutterFragmentActivity() {
+    private var qwen: QwenBridge? = null
+    private val picker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        qwen?.picked(uri)
+    }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= 10) qwen?.release()
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var running: Job? = null
     private var permission: MethodChannel.Result? = null
@@ -30,6 +38,8 @@ class MainActivity : FlutterFragmentActivity() {
         super.onCreate(state)
     }
     override fun onDestroy() {
+        qwen?.close()
+        qwen = null
         scope.cancel()
         super.onDestroy()
     }
@@ -42,6 +52,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        qwen = QwenBridge(applicationContext, engine.dartExecutor.binaryMessenger) {
+            picker.launch(arrayOf("*/*"))
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger,"dayleaf/device").setMethodCallHandler { call, result ->
             when(call.method) {
                 "cancel" -> { running?.cancel(); result.success(null) }

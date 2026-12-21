@@ -1,0 +1,67 @@
+name: Qwen Android engineering check
+on:
+  push:
+    branches: [codex/qwen3-offline-release]
+    paths: [.github/workflows/probe.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reclaim space on the disposable GitHub Android runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+          cache: false
+      - name: Build optimized preview
+        env:
+          DAYLEAF_PREVIEW: 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          export DAYLEAF_KEYSTORE="$RUNNER_TEMP/qa.jks"
+          trap 'rm -f "$DAYLEAF_KEYSTORE"' EXIT
+          export DAYLEAF_KEY_ALIAS=dayleaf-test
+          export DAYLEAF_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export DAYLEAF_KEY_PASSWORD="$DAYLEAF_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$DAYLEAF_KEYSTORE" -alias "$DAYLEAF_KEY_ALIAS" -storepass:env DAYLEAF_STORE_PASSWORD -keypass:env DAYLEAF_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Dayleaf Test Only'
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --split-per-abi
+          git diff --exit-code pubspec.lock
+          ls -l build/app/outputs/flutter-apk
+          mkdir -p "$RUNNER_TEMP/test"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "$RUNNER_TEMP/test/preview.apk"
+          (cd android && ./gradlew --stop)
+      - name: Verify exact INT4 weights
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm' -o "$RUNNER_TEMP/qwen.litertlm"
+          echo '2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8  '"$RUNNER_TEMP/qwen.litertlm" | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          DAYLEAF_PACKAGE: app.dayleaf.dayleaf.preview
+        with:
+          api-level: 35
+          arch: x86_64
+          ram-size: 4608M
+          disk-size: 8192M
+          script: ANDROID_SERIAL=emulator-5554 MODEL="$RUNNER_TEMP/qwen.litertlm" python -u scripts/android_qwen.py "$RUNNER_TEMP/test/preview.apk"

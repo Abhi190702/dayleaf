@@ -2,6 +2,7 @@ part of 'main.dart';
 
 const routeNames = {
   'offline': 'Offline guidance',
+  'qwen': 'Qwen3 · On this phone',
   'nano': 'On this device',
   'plan': 'Using ChatGPT plan',
   'openai': 'Dayleaf AI · OpenAI',
@@ -252,7 +253,7 @@ extension _Ask on _App {
       if (sending) return;
       if (!await confirm(
         routeNames[value]!,
-        value == 'nano'
+        value == 'nano' || value == 'qwen'
             ? 'Runs on this device. No gateway request.'
             : value == 'offline'
             ? 'Use the local library and records.'
@@ -275,6 +276,17 @@ extension _Ask on _App {
           'Library and local record search',
           Icons.menu_book_outlined,
           () => choose('offline'),
+        ),
+        QwenPanel(
+          last: data["lastSuccess"]?['qwen'],
+          use: () => choose('qwen'),
+          removed: () {
+            if (route == 'qwen') {
+              stop();
+              data['route'] = 'offline';
+              newChat();
+            }
+          },
         ),
         if (planApproved) ...[
           button('Continue with ChatGPT', connectPlan),
@@ -387,6 +399,9 @@ extension _Ask on _App {
   }
 
   void stop() {
+    if (requestId != null && route == 'qwen') {
+      unawaited(localQwen.cancel(requestId!).catchError((_) {}));
+    }
     if (requestId != null && route == 'nano') {
       device.invokeMethod('cancel').catchError((_) {});
     }
@@ -433,17 +448,20 @@ extension _Ask on _App {
       toast('Start a new chat or remove some context.');
       return;
     }
-    if (!await confirm(
-      'Send to ${routeNames[route]}?',
-      '${route == "nano"
-          ? "Stays on this phone"
-          : route == "plan"
-          ? "OpenAI · Using ChatGPT plan. Avoid sensitive records."
-          : "$server · uses operator allowance. Avoid health records and sensitive information."}\n\n$q\n\n${history.map((m) => m["text"]).join("\n")}\n${facts.map((m) => m["value"]).join("\n")}',
-      yes: 'Send',
-    )) {
+    final target = j;
+    if (route != 'qwen' &&
+        !await confirm(
+          'Send to ${routeNames[route]}?',
+          '${route == "nano"
+              ? "Stays on this phone"
+              : route == "plan"
+              ? "OpenAI · Using ChatGPT plan. Avoid sensitive records."
+              : "$server · uses operator allowance. Avoid health records and sensitive information."}\n\n$q\n\n${history.map((m) => m["text"]).join("\n")}\n${facts.map((m) => m["value"]).join("\n")}',
+          yes: 'Send',
+        )) {
       return;
     }
+    if (j0 != target || sending || body['provider'] != route) return;
     final ref = thread(), messages = ref['messages'] as List;
     if (messages.isEmpty && temporary == null) {
       ref['name'] = q.substring(0, math.min(q.length, 42));
@@ -468,7 +486,23 @@ extension _Ask on _App {
     scrollEnd();
     try {
       RowData? change;
-      if (route == 'plan') {
+      if (route == 'qwen') {
+        final compact = List<RowData>.from(history);
+        final packet = facts.isEmpty ? '' : jsonEncode(facts);
+        while (compact.isNotEmpty &&
+            utf8.encode(q + packet + jsonEncode(compact)).length > 1600) {
+          compact.removeRange(0, math.min(compact.length, 2));
+        }
+        if (utf8.encode(q + packet).length > 1600) {
+          throw const PlatformExceptionMessage('length');
+        }
+        await localQwen.generate(key, q, compact, packet, (text) {
+          if (key != requestId || j0 != target) return;
+          response['text'] = text;
+          redraw();
+          scrollEnd();
+        });
+      } else if (route == 'plan') {
         final h = client = HttpClient();
         await for (final chunk in PlanAccess(uid).generate(h, body)) {
           if (key != requestId) return;
@@ -520,9 +554,20 @@ extension _Ask on _App {
       response['interrupted'] = false;
       (data['lastSuccess'] ??= {})[route] = j.now().toIso8601String();
     } catch (e) {
-      if (key == requestId) response['error'] = problem(e);
+      if (key == requestId) {
+        response['error'] = route == 'qwen'
+            ? qwenError(
+                e is PlatformException
+                    ? e.code
+                    : e is PlatformExceptionMessage
+                    ? e.code
+                    : null,
+              )
+            : problem(e);
+      }
     } finally {
       if (key == requestId) {
+        requestId = null;
         stop();
         save();
         scrollEnd();

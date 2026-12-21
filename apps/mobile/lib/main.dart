@@ -24,6 +24,7 @@ part 'care.dart';
 part 'review.dart';
 part 'settings.dart';
 part 'ask.dart';
+part 'qwen.dart';
 
 const device = MethodChannel('dayleaf/device');
 bool google = false;
@@ -505,6 +506,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   Future<void> leave({bool erase = false, bool signout = true}) async {
     stop();
+    await localQwen.release().catchError((_) {});
     await device.invokeMethod('reminders', []);
     await secure.delete(key: 'active');
     if (erase) await vault?.erase();
@@ -564,6 +566,10 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   void back() => nav.currentState!.pop();
   void switchTo(int index) {
+    if (index != 4 && route == 'qwen' && sending) {
+      stop();
+      save();
+    }
     if (index != 4 && temporary != null) {
       stop();
       temporary = null;

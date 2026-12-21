@@ -32,3 +32,10 @@ scratch/
 .DS_Store
 *.iml
 **/*.jar.download
+
+**/*.litertlm
+**/*.part
+**/*.aar
+**/__pycache__/
+**/artifact/
+**/signed/

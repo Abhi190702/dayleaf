@@ -1,11 +1,15 @@
 """Install the actual APK into a fresh, disposable Android emulator and check offline use."""
+import os
 import re
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as xml
 
-package = "app.dayleaf.dayleaf.dev"
+package = os.environ.get("DAYLEAF_PACKAGE", "app.dayleaf.dayleaf.dev")
+if package not in {"app.dayleaf.dayleaf.preview", "app.dayleaf.dayleaf.dev", "app.dayleaf.dayleaf"}:
+    raise ValueError("Unexpected test package")
+component = package + "/app.dayleaf.dayleaf.MainActivity"
 
 
 def adb(*args):
@@ -57,6 +61,10 @@ def locate(label, tap=True, scroll=False):
 
 
 def run():
+    if not os.environ.get("GITHUB_ACTIONS") and os.environ.get("DISPOSABLE_DAYLEAF_QA") != "yes":
+        raise RuntimeError("Disposable test environment required")
+    if not re.fullmatch("emulator-[0-9]+", os.environ.get("ANDROID_SERIAL", "")):
+        raise RuntimeError("Select a disposable emulator serial explicitly")
     if shell("getprop", "ro.kernel.qemu").strip() != "1":
         raise RuntimeError("Require a disposable Android emulator")
     if package in shell("pm", "list", "packages", package):
@@ -71,7 +79,7 @@ def run():
     shell("wm", "density", "280")
     shell("svc", "wifi", "disable")
     shell("svc", "data", "disable")
-    start = ("am", "start", "-W", "-n", package+"/app.dayleaf.dayleaf.MainActivity")
+    start = ("am", "start", "-W", "-n", component)
     shell(*start)
     time.sleep(5)
     locate("Use on this phone", scroll=True)
