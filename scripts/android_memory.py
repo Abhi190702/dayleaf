@@ -79,10 +79,13 @@ def main():
         for action in ["Cancel", "Search once"]:
             d.locate("Check online once")
             d.locate("acne", False)
-            d.locate("wsearch.nlm.nih.gov", False)
+            d.locate("https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=acne&retmax=3", False, exact=True)
             d.locate(action, scroll=True, exact=True)
-        lines = q.until(lambda lines: any("Checked online · MedlinePlus" in line for line in lines), timeout=36)
-        print("Public lookup via reviewed term", [s for s in lines if "Checked online" in s], flush=True)
+        # The article title can scroll above the viewport. Flutter exposes
+        # selectable body text and action buttons, but can omit captions.
+        lines = q.until(lambda lines: "Open source" in lines and "Dismiss" in lines and
+                        any("acne" in s.lower() and len(s) > 55 for s in lines), timeout=42)
+        print("MedlinePlus public result via reviewed URL with nonempty acne extract and source link", flush=True)
         q.shot("public-lookup")
     except Exception:
         print("Last synthetic controls", repr(q.visible())[:1350], flush=True)
