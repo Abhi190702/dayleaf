@@ -309,7 +309,15 @@ class Journal {
       rankOwned(date, role: role, budget: number(p['budget']));
   String get revision => plans.lastOrNull?['id'] ?? 'empty';
   List<RowData> plan(String date) => rows(
-    plans.where((r) => r['from'].compareTo(date) <= 0).lastOrNull?['steps'],
+    plans
+        .where((r) => r['from'].compareTo(date) <= 0)
+        .fold<RowData?>(
+          null,
+          (latest, r) =>
+              latest == null || r['from'].compareTo(latest['from']) >= 0
+              ? r
+              : latest,
+        )?['steps'],
   );
   void approve(List<RowData> steps, String from, {String? base}) {
     if (base != null && base != revision) {

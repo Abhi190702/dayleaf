@@ -11,6 +11,7 @@ Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac
 - A new widget test traverses the planner to durable apply and undo. Schema 1 encrypted roundtrip before and after the change passed. The combined suite has 42 tests.
 - Flutter now passes 43 tests including meal review. Native Gradle testDebugUnitTest passed 3 tests after a Maven DNS retry. Standalone lint hit the debug plugin registry, so CI now checks it after a release build. Device-only CI also requires a runner disk cleanup before provisioning Google APIs.
 - Qwen sizing run 50754161188 passed. ARM64 declined from 70,440,042 to 63,427,913 bytes with shrinking enabled. The model stays separate. Real Android inference and official signing are still pending.
+- The 45-test Flutter suite passed with the rendered synthetic week previews and updated shopping limits. Native test count is three. Android guest setup, preview and approval reached Today. The earlier check missed the accessible period name prefixed by a numeric progress value. The driver now handles that Android representation.
 - No personal devices or existing AVDs are used in this upgrade.
 
 ## Earlier build

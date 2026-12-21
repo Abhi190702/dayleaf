@@ -4,6 +4,14 @@ A private, Android-first care journal with personal routines, an inventory ledge
 
 [Build status](STATUS.md) · [Install and try it](docs/Friends.md) · [Operator guide](docs/Owner.md) · [Architecture and privacy](docs/Architecture.md) · [Testing and release](docs/Verification.md)
 
+## Android 1.1 preview
+
+[Private releases](https://github.com/Abhi190702/dayleaf/releases) are separate from the temporary Actions downloads. Only download an APK listed in a published release. The owner-signed channel is still pending. The isolated preview uses a disposable signing identity.
+
+Use **Care → Plan seven days** for a dated review without an AI connection. In **Ask → AI connections** you can install [Qwen3 1.7B INT4](https://huggingface.co/litert-community/Qwen3-1.7B) for local conversations. This optional file is 977,184,032 bytes. Check [the verification record](docs/Qwen.md) for measured results, device gaps and safety limitations. Qwen can give confident wrong answers.
+
+[Weekly overview](docs/screens/week-care.png) · [Week editor](docs/screens/week-editor.png) · [Plan differences](docs/screens/week-review.png)
+
 ## A day in the app
 
 | Today | Care | Shelf |

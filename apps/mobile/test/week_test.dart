@@ -291,6 +291,42 @@ void main() {
       expect(j.data['meals'].length, 1);
     },
   );
+  test(
+    'A04 shopping alternatives use dated prices, exclusions and combined spend',
+    () {
+      final j = setup();
+      j.data['products'] = [
+        for (final key in ['first', 'second'])
+          item(key)..addAll({
+            'state': 'Wish list',
+            'cost': '400',
+            'market': 'India',
+            'priced': j.today,
+            'variant': 'v1',
+          }),
+      ];
+      final result = purchaseOptions(
+        j,
+        'Can I buy these new bottles? Total budget ₹600',
+      );
+      expect(result.join(' '), contains('Over the total limit by 200'));
+      expect(result.join(' '), contains('at most one'));
+      expect(purchaseOptions(j, 'Use what I own and do not buy'), hasLength(1));
+      j.p['avoid'] = 'nicotinamide';
+      expect(
+        purchaseOptions(j, 'Buy a new product').last,
+        contains('No confirmed'),
+      );
+    },
+  );
+  test('Future versions survive earlier approvals', () {
+    final j = setup();
+    final later = j.propose(start: '2026-12-30');
+    later.first['minutes'] = '11';
+    j.approve(later, '2026-12-30');
+    j.approve(j.propose(), '2026-12-22');
+    expect(j.plan('2026-12-30').first['minutes'], '11');
+  });
   test('A20 sensitive and current information do not trigger model tools', () {
     expect(LocalIntent.detect('Diagnose my rash', []).sensitive, true);
     expect(LocalIntent.detect('Current price of shampoo?', []).live, true);

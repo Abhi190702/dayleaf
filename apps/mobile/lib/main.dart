@@ -401,6 +401,13 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.paused &&
         j0 != null &&
+        route == 'qwen' &&
+        sending) {
+      stop();
+      save();
+    }
+    if (state == AppLifecycleState.paused &&
+        j0 != null &&
         data['lock'] == true &&
         !authenticating) {
       locked = true;
@@ -416,7 +423,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   Future<void> save() async {
     redraw();
-    if (vault == null) return;
+    if (vault == null || commitGate.busy) return;
     try {
       await vault!.save(data);
     } catch (_) {
@@ -463,6 +470,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     await secure.write(key: 'active', value: who);
     pendingWeek = null;
     alarmIssue = null;
+    localAccess.clear();
     uid = who;
     vault = v;
     j0 = Journal(d);

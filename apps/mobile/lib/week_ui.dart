@@ -68,7 +68,11 @@ extension _Week on _App {
     final form = <String, dynamic>{
       'start': intent.start,
       'minutes': '${intent.limit}',
-      'wash': [...intent.wash],
+      'wash': [
+        ...intent.wash.where((w) => w != intent.moveFrom),
+        if (intent.moveTo != null && !intent.wash.contains(intent.moveTo))
+          intent.moveTo!,
+      ],
       'areas': [...intent.areas],
       'skin': intent.skinTime,
       'hair': intent.hairTime,
@@ -172,7 +176,21 @@ extension _Week on _App {
           .fold<int>(0, (a, s) => a + int.parse(s['minutes']));
       return [
         panel([
-          caption('${d.intent.start}   –   ${d.end}'),
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_month_outlined,
+                size: 18,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: caption(
+                  '${DateFormat.MMMd().format(DateTime.parse(d.intent.start))} – ${DateFormat.yMMMd().format(DateTime.parse(d.end))}',
+                ),
+              ),
+            ],
+          ),
           heading(
             food
                 ? '${d.mealSlot} for the week'
@@ -185,9 +203,10 @@ extension _Week on _App {
             caption(
               '${p["currency"]} 0 / ${fmt(d.intent.budget! / 100)} new spend',
             ),
-          caption(
-            'Unlinked steps are reminders only. Stock changes when you log use.',
-          ),
+          if (!food)
+            caption(
+              'Unlinked steps are reminders only. Log a use to update stock.',
+            ),
         ], tinted: true),
         gap,
         Wrap(
@@ -238,7 +257,9 @@ extension _Week on _App {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: !d.skipped.contains(selected),
-            title: Text('Include $selected'),
+            title: Text(
+              'Include ${DateFormat.MMMMEEEEd().format(DateTime.parse(selected))}',
+            ),
             onChanged: (v) {
               if (v == true) {
                 d.skipped.remove(selected);
@@ -248,9 +269,10 @@ extension _Week on _App {
               update();
             },
           ),
-        caption(
-          'Morning   $total → ${d.minutes(selected, "Morning")} min    ·    Evening   ${d.minutes(selected, "Evening")} min',
-        ),
+        if (!food)
+          caption(
+            'Morning   ${d.minutes(selected, "Morning")} min${total != d.minutes(selected, "Morning") ? " (was $total)" : ""}    ·    Evening   ${d.minutes(selected, "Evening")} min',
+          ),
         for (final slot in periods)
           for (final s in steps.where((s) => s['slot'] == slot))
             Builder(
@@ -267,11 +289,22 @@ extension _Week on _App {
                         (s['role'] == null ? 'Personal' : 'Unlinked'),
                     if (was == null)
                       'New'
-                    else if (jsonEncode(was) != jsonEncode(s))
-                      'Was ${was["at"] ?? was["slot"]} · ${was["minutes"]} min · ${was["bottle"] ?? "Unlinked"}',
-                    s['reason'] ?? '',
+                    else ...[
+                      if (was['at'] != s['at'])
+                        'Was ${was["at"] ?? "default time"}',
+                      if (was['minutes'] != s['minutes'])
+                        'Was ${was["minutes"]} min',
+                      if (was['item'] != s['item'])
+                        'Was ${was["bottle"] ?? "unlinked"}',
+                    ],
                   ].join(' · '),
-                  locked ? Icons.lock_outline : Icons.edit_outlined,
+                  locked
+                      ? Icons.lock_outline
+                      : (slot == 'Morning'
+                            ? Icons.wb_sunny_outlined
+                            : slot == 'Evening'
+                            ? Icons.bedtime_outlined
+                            : Icons.schedule),
                   () {
                     if (locked) {
                       toast('Protected step');
@@ -293,6 +326,8 @@ extension _Week on _App {
                     page(
                       'Edit this day',
                       (refresh) => [
+                        heading(s['name']),
+                        caption(s['reason'] ?? 'Your routine'),
                         tile(
                           'Duration',
                           '${s["minutes"]} min',
@@ -362,9 +397,10 @@ extension _Week on _App {
                   : 'Uses your existing reminder hours.',
             ),
           ),
-        caption(
-          'Android can delay notifications. Quiet hours are 22:00 – 07:00.',
-        ),
+        if (!food)
+          caption(
+            'Android can delay notifications. Quiet hours are 22:00 – 07:00.',
+          ),
         gap,
         if (d.valid)
           button('Apply selected changes', () async {

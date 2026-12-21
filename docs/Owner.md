@@ -1,5 +1,11 @@
 # Owner guide
 
+## Release channels
+
+The manual `release.yml` workflow accepts only the checked-out current main SHA, a matching unused vX.Y.Z-rc.N tag and a test or experimental channel. Use both targets only after Android ARM translation is confirmed. This workflow has no production secrets. The only write-capable job stages, publishes and downloads verified bytes inside the private repository. Do not dispatch when critical checks have failed. A tag collision, incomplete draft or changed digest requires investigation. Do not replace an existing published asset.
+
+The separate `owner.yml` workflow keeps the owner-signing environment for production review. Supply the existing signing secrets, the protected `OWNER_CERT_SHA256` lowercase hexadecimal variable from an independently verified owner certificate and an exact revision. Production publication remains gated on owner verification, compatible physical ARM64 testing, acceptance and privacy review. Keep the original keystore under owner control. Test signatures cannot update production. Never upload model weights or operator secrets.
+
 The default build has no cloud identity, no approved ChatGPT client and no hosted server. Device inference depends on hardware. No part of the repository deploys itself.
 
 ## Google-backed Dayleaf identity

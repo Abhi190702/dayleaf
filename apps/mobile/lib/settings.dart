@@ -95,6 +95,9 @@ extension _Settings on _App {
           temporary = null;
           composer.clear();
           using.clear();
+          localAccess.clear();
+          pendingWeek = null;
+          await localQwen.release().catchError((_) {});
           tab = 0;
           dept = null;
           period = '';

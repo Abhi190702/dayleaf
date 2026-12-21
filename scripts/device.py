@@ -37,16 +37,18 @@ def nodes():
     except (ValueError, xml.ParseError):
         return []
     return [
-        (n.get("content-desc") or n.get("text") or "", n.get("bounds"))
+        ("\n".join(filter(None, (n.get("content-desc"), n.get("text"), n.get("hint")))), n.get("bounds"))
         for n in root.iter("node") if n.get("package") == package
     ]
 
 
 def locate(label, tap=True, scroll=False):
-    for attempt in range(18):
+    for attempt in range(14):
         controls = nodes()
         for text, bounds in controls:
-            if not any(line.strip().startswith(label) for line in text.splitlines()):
+            # Flutter may merge an accessibility progress value into the period heading.
+            if not any(re.sub(r"^\d+(?:[.,]\d+)?%?,\s+", "", line.strip()).startswith(label)
+                       for line in text.splitlines()):
                 continue
             x, y, r, b = map(int, re.findall(r"\d+", bounds))
             if tap:

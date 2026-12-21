@@ -426,6 +426,11 @@ class WeekDraft {
         }
         final token = '${source["dept"]}/${source["name"]}/${source["slot"]}';
         final row = copy(source);
+        final prior = current.where((s) => s['id'] == row['id']).firstOrNull;
+        if (prior != null) {
+          row['start'] = prior['start'];
+          if (prior['at'] != null) row['at'] = prior['at'];
+        }
         if (!j.plan(date).any((s) => s['id'] == row['id'])) {
           row['id'] = stable.putIfAbsent(token, id);
         }

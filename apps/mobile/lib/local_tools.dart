@@ -45,6 +45,84 @@ String progressNote(Journal j) {
   return 'Past 7 days · ${logs.where((l) => l["comfort"] == "Comfortable").length} comfortable check-ins, ${totals["uncomfortable"]} uncomfortable. ${7 - days.length} days without comfort logs. ${totals["skip"]} skipped steps. No assumptions about missing days.';
 }
 
+/// Alternatives are mutually exclusive. New spend is separate from the
+/// historical per-bottle ceiling. Unknown or incomplete entries never qualify.
+List<String> purchaseOptions(
+  Journal j,
+  String q, {
+  String? role,
+  String? ingredient,
+}) {
+  final v = norm(q);
+  if (RegExp(
+    r'what i own|owned only|no purchases|don.t buy|no new|use mine',
+  ).hasMatch(v)) {
+    return ['Keep what I own · 0 new spend.'];
+  }
+  if (!RegExp(
+    r'buy|shop|purchase|new bottle|new product|wish list|replacement|repurchase',
+  ).hasMatch(v)) {
+    return [];
+  }
+  final cap = minorUnits(j.p['budget']?.toString());
+  final currency = j.p['currency'];
+  final total = RegExp(
+    r'(?:total(?: budget)?|budget|spend|under|within|up to)\s*(?:is |of )?(?:₹|inr|rs\.?|usd|\$)?\s*(\d+(?:\.\d+)?)',
+  ).firstMatch(v)?[1];
+  final maximum = minorUnits(total);
+  if ((v.contains('₹') && currency != 'INR') ||
+      (total != null && maximum == null)) {
+    return ['Check the total in $currency first.'];
+  }
+  final options = <RowData>[];
+  final seen = <String>{};
+  for (final r in j.products) {
+    if (r['state'] != 'Wish list' || (role != null && role != r['role'])) {
+      continue;
+    }
+    final price = minorUnits(r['cost']?.toString());
+    final availability = copy(r)..['state'] = 'Owned';
+    if (price == null ||
+        r['variant'] == null ||
+        r['market'] == null ||
+        r['priced'] == null ||
+        r['size'] == null ||
+        (cap != null && price > cap) ||
+        j.fitIssue(availability, j.today, ingredient: ingredient) != null ||
+        (maximum != null && price > maximum) ||
+        !seen.add(norm(titleOf(r)))) {
+      continue;
+    }
+    options.add(r);
+  }
+  options.sort(
+    (a, b) => minorUnits(a['cost'])!.compareTo(minorUnits(b['cost'])!),
+  );
+  final result = <String>['Keep what I own · 0 new spend.'];
+  if (options.isEmpty) {
+    result.add(
+      'No confirmed purchase fits. Check the variant, region, exact price, date, full label and printed directions.',
+    );
+    return result;
+  }
+  result.add(
+    'Choose at most one. Saved prices only. Current availability is unknown.',
+  );
+  if (maximum != null && options.length > 1) {
+    try {
+      purchaseTotal(options.take(2), maximum);
+    } on StateError catch (e) {
+      result.add('First two together · ${e.message}');
+    }
+  }
+  for (final r in options.take(3)) {
+    result.add(
+      '${titleOf(r)} · ${r["size"]} ${r["unit"]} · $currency ${fmt(minorUnits(r["cost"])! / 100)} · ${r["market"]} · ${r["priced"]}',
+    );
+  }
+  return result;
+}
+
 class LocalIntent {
   final String question;
   final String? ingredient;
@@ -81,7 +159,7 @@ class LocalIntent {
         r'meal|diet|lunch|breakfast|dinner|recipe|khana|खाना',
       );
       final records = matches(
-        r'\b(my|mine|owned|own|does this fit|shelf|mere|mera|meri|compare|bottles?|products?|buy|recommend|pick|shampoo|cleanser)\b|मेरे|मेरी',
+        r'\b(my|mine|owned|own|does this fit|wish list|purchase|shelf|mere|mera|meri|compare|bottles?|products?|buy|recommend|pick|shampoo|cleanser)\b|मेरे|मेरी',
       );
       final care = matches(
         r'care|skin|hair|wash|shampoo|bottle|products?|routine|moisturi|cleanse|sunscreen|serum|lotion|shelf|scalp|baal|बाल|त्वचा',
@@ -124,7 +202,7 @@ class LocalIntent {
               topic != null ||
               plan ||
               matches(
-                r'which of mine|ingredients|recommend|compare with mine|does this fit',
+                r'which of mine|ingredients|recommend|compare with mine|does this fit|wish list|new bottle|purchase|buy',
               ))) {
         tools.addAll([ReadTool.searchOwned, ReadTool.findCandidates]);
         if (matches('compare|cheaper|versus| vs ')) {
@@ -284,11 +362,19 @@ class LocalResult {
           .firstOrNull;
       final role =
           named?['role'] ?? roles.where((v) => q.contains(norm(v))).firstOrNull;
-      final all = j.products.where((p) => role == null || p['role'] == role);
+      final all = j.products.where(
+        (p) =>
+            (role == null || p['role'] == role) &&
+            (r.draft == null ||
+                r.draft!.intent.areas.contains(roleDept(p['role']))),
+      );
+      r.lines.addAll(
+        purchaseOptions(j, q, role: role, ingredient: i.ingredient),
+      );
       final cap = number(j.p['budget']);
       final best = j
           .rankOwned(j.today, role: role, ingredient: i.ingredient, budget: cap)
-          .where((p) => j.blocked(p, j.today) == null)
+          .where((p) => all.contains(p) && j.blocked(p, j.today) == null)
           .take(3)
           .toList();
       String detail(RowData p) {
@@ -311,6 +397,9 @@ class LocalResult {
           ReadTool.compareProducts,
           'P${index + 1} · ${fmt(unitPrice(item))}/${item["unit"]} · ${j.p["currency"]} ${fmt(number(item["cost"]))} per bottle.',
         );
+      }
+      if (i.tools.contains(ReadTool.compareProducts) && best.length > 1) {
+        r.lines.add(comparePrice(best.first, best[1]));
       }
       if (best.isEmpty) {
         r.lines.add(

@@ -18,14 +18,14 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          artifact-ids: 17418197392
+          artifact-ids: 17419236413
           github-token: ${{ github.token }}
-          run-id: 50754167765
+          run-id: 50755957361
           merge-multiple: true
           path: apk
       - run: |
           cd apk
-          test "$(cat revision.txt)" = 9747b4a2aa734e3196e00d7ff2d83a51a86b2397
+          test "$(cat revision.txt)" = deb48ce18a3e092c6fe32b17854be3ae9591a53b
           sha256sum -c SHA256SUMS
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dayleaf-1.1.0-2-debug.apk
       - name: Verify pinned model
