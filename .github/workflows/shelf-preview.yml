@@ -1,0 +1,51 @@
+name: Product shelf preview
+on:
+  push:
+    branches: [codex/india-product-shelf]
+permissions:
+  contents: read
+concurrency:
+  group: shelf-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+      - run: flutter pub get --enforce-lockfile
+      - name: Report formatting changes
+        run: |
+          dart format lib test tool/check_stores.dart
+          git diff --relative -- lib test tool/check_stores.dart
+      - name: Check public listings and thumbnail availability
+        run: dart run tool/check_stores.dart
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub --reporter expanded
+      - run: dart run tool/evaluate.dart
+      - name: Build isolated Android debug APK
+        run: |
+          flutter build apk --debug --no-pub
+          mkdir -p artifact
+          cp build/app/outputs/flutter-apk/app-debug.apk artifact/dayleaf-shelf-debug.apk
+          cd artifact
+          sha256sum *.apk > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dayleaf-shelf-${{ github.sha }}
+          path: apps/mobile/artifact
+          retention-days: 14
+      - run: git diff --exit-code -- lib test pubspec.lock
