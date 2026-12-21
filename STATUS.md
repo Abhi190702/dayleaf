@@ -4,6 +4,7 @@ Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac
 
 - Clean pre-change checkout passed Flutter analysis, 25 Flutter tests, seven gateway tests and the SQLite migration check. Release measurements run in a clean detached worktree with temporary benchmark signing.
 - The pinned INT4 file matched the publisher's metadata and local SHA-256 at 977,184,032 bytes. LiteRT-LM 0.21.0 Android ships x86-64 and ARM64 libraries. Inference verification pending.
+- First release baseline failed during Java compilation. Flutter 3.44.4 left the debug integration test registrant in place with --no-pub. Regenerate the production registry, then recheck the lockfile. Host CPU inference completed 22 synthetic questions with significant arithmetic, date and language errors. Deterministic safeguards remain necessary.
 - No personal devices or existing AVDs are used in this upgrade.
 
 ## Earlier build

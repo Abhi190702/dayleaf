@@ -45,7 +45,9 @@ jobs:
           export DAYLEAF_KEY_PASSWORD="$DAYLEAF_STORE_PASSWORD"
           keytool -genkeypair -keystore "$DAYLEAF_KEYSTORE" -alias "$DAYLEAF_KEY_ALIAS" -storepass:env DAYLEAF_STORE_PASSWORD -keypass:env DAYLEAF_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Dayleaf Test Only'
           flutter pub get --enforce-lockfile
-          flutter build apk --release --no-pub
+          # Refresh the release-only plugin registry, then verify the lock.
+          flutter build apk --release
+          git diff --exit-code pubspec.lock
           stat -c 'Universal release %s' build/app/outputs/flutter-apk/app-release.apk
           flutter build apk --release --split-per-abi --no-pub
           for file in build/app/outputs/flutter-apk/app-*-release.apk
