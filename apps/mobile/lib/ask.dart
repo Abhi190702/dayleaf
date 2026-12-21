@@ -419,7 +419,8 @@ extension _Ask on _App {
         'cited': result.cited,
         'editor': result.problem != null,
         if (result.marketRole != null) 'marketRole': result.marketRole,
-        if(result.marketRole!=null && result.priceLimit!=null)'priceLimit':result.priceLimit,
+        if (result.marketRole != null && result.priceLimit != null)
+          'priceLimit': result.priceLimit,
         'interrupted': false,
         'route': intent.groups.isEmpty
             ? 'Offline reference'
@@ -712,7 +713,8 @@ extension _Ask on _App {
                           initial: m['marketRole'] == 'Other'
                               ? ''
                               : m['marketRole'],
-                          category: m['marketRole'],priceLimit:m['priceLimit'],
+                          category: m['marketRole'],
+                          priceLimit: m['priceLimit'],
                         ),
                         secondary: true,
                       ),

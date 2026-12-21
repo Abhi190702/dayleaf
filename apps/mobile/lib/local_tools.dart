@@ -124,6 +124,19 @@ bool newChoice(String text) => RegExp(
   r'alternative|replacement|buy instead|cheaper option',
 ).hasMatch(text);
 
+String? careRole(String q) {
+  final v=q.replaceAll('moisturizer','moisturiser');
+  final explicit=roles.where((r)=>r!='Other' && v.contains(norm(r))).firstOrNull;
+  if(explicit!=null)return explicit;
+  if(v.contains('सीरम'))return 'Serum';
+  if(v.contains('body') && RegExp('dry|rough|rukh|सूख').hasMatch(v))return 'Lotion';
+  if(RegExp('frizz|fizzy hair|dry hair|dry lengths|rukhe baal|रूखे बाल').hasMatch(v))return 'Conditioner';
+  if(RegExp('dry skin|dry face|rukhi twacha|रूखी त्वचा').hasMatch(v))return 'Moisturiser';
+  return null;
+}
+
+bool browseRequest(String q)=>RegExp(r'best|suggest|recommend|which product|buy|under ₹|kharid').hasMatch(q) && careRole(q)!=null;
+
 class LocalIntent {
   List<String> previouslyNamed = [];
   final String question;
@@ -157,7 +170,11 @@ class LocalIntent {
       r'live price|today.s price|latest (news|price)|current price|live news|weather today|आज की कीमत',
     );
     if (!sensitive && !live) {
-      if (stockQuestion(v) || newChoice(v) || RegExp(r'worked for me|working for me|helping me|benefits? of my').hasMatch(v)) {
+      if (browseRequest(v) || stockQuestion(v) ||
+          newChoice(v) ||
+          RegExp(
+            r'worked for me|working for me|helping me|benefits? of my',
+          ).hasMatch(v)) {
         tools.add(ReadTool.searchOwned);
         groups.addAll(['Shelf', 'Profile']);
       }
@@ -334,16 +351,16 @@ class LocalResult {
   }) {
     final r = LocalResult(i);
     final q = norm(i.question);
-      final userCap = number(
-        RegExp(
-          r'(?:under|within|up to|budget)\s*(?:of\s*)?(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)',
-        ).firstMatch(q)?[1],
-      );
-      final personal = number(j.p['budget']);
-      final cap = personal == null || userCap != null && userCap < personal
-          ? userCap
-          : personal;
-    if(j.p['currency']=='INR' && cap!=null)r.priceLimit=fmt(cap);
+    final userCap = number(
+      RegExp(
+        r'(?:under|within|up to|budget)\s*(?:of\s*)?(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)',
+      ).firstMatch(q)?[1],
+    );
+    final personal = number(j.p['budget']);
+    final cap = personal == null || userCap != null && userCap < personal
+        ? userCap
+        : personal;
+    if (j.p['currency'] == 'INR' && cap != null) r.priceLimit = fmt(cap);
     if (!i.planning && goalQuestion(q) && i.groups.contains('Routine')) {
       r.lines.add(j.goalProgress());
       return r;
@@ -352,11 +369,7 @@ class LocalResult {
         (stockQuestion(q) || newChoice(q)) &&
         i.groups.contains('Shelf')) {
       final ids = namedItems(q, j);
-      final role = roles
-          .where(
-            (x) => q.replaceAll('moisturizer', 'moisturiser').contains(norm(x)),
-          )
-          .firstOrNull;
+      final role = careRole(q);
       final products = j.products
           .where(
             (x) => ids.isNotEmpty
@@ -415,20 +428,28 @@ class LocalResult {
       }
       return r;
     }
-    if (i.groups.contains('Shelf') && RegExp(r'benefits?|worked for me|working for me|helping me|improv').hasMatch(q) && !i.planning){
-      final selected=namedItems(q,j);
-      if(selected.length==1){
-        final item=j.product(selected.single)!;
+    if (i.groups.contains('Shelf') &&
+        RegExp(
+          r'benefits?|worked for me|working for me|helping me|improv',
+        ).hasMatch(q) &&
+        !i.planning) {
+      final selected = namedItems(q, j);
+      if (selected.length == 1) {
+        final item = j.product(selected.single)!;
         r.cited.add(item['id']);
         r.lines.add('${titleOf(item)} · ${j.observations(item)}');
-        r.lines.add('These are your observations. Other changes may also affect the result.');
-        for(final index in productGuides(item)){
-          r.sources.add(index);r.lines.add('${library[index].$1} · ${library[index].$2}');
+        r.lines.add(
+          'These are your observations. Other changes may also affect the result.',
+        );
+        for (final index in productGuides(item)) {
+          r.sources.add(index);
+          r.lines.add('${library[index].$1} · ${library[index].$2}');
         }
         return r;
       }
-      if(selected.length>1){
-        r.lines.add('Which exact pack would you like to review?');return r;
+      if (selected.length > 1) {
+        r.lines.add('Which exact pack would you like to review?');
+        return r;
       }
     }
     if (r.resolveEvidence(j)) return r;
@@ -521,17 +542,20 @@ class LocalResult {
       final named = j.products
           .where((p) => titleOf(p).length > 2 && q.contains(norm(titleOf(p))))
           .firstOrNull;
-      final role =
-          named?['role'] ??
-          roles.where((v) => q.contains(norm(v))).firstOrNull ??
-          (q.contains('सीरम')
-              ? 'Serum'
-              : q.contains('moisturizer')
-              ? 'Moisturiser'
-              : null);
-      if (RegExp('buy|shop|wish list|where can i get|purchase|recommend|best for').hasMatch(q) &&
-          !RegExp('owned only|no new|no purchase').hasMatch(q)) {
+      final role=named?['role']??careRole(q);
+      if(!i.planning && (browseRequest(q)||RegExp('buy|shop|wish list|where can i get|purchase').hasMatch(q))&&
+        !RegExp('owned only|no new|no purchase|only what i own|do not buy|use mine|what i own').hasMatch(q)){
         r.marketRole = i.ingredient ?? role ?? '';
+      }
+      if(browseRequest(q)&& !i.planning){
+        if(role=='Conditioner'&&RegExp('frizz|dry hair|fizzy').hasMatch(q)){
+          r.sources.add(15);
+          r.lines.add(library[15].$2);
+        }
+        if(role=='Moisturiser'&&q.contains('dry')){
+          r.sources.add(1);
+          r.lines.add(library[1].$2);
+        }
       }
       final all = j.products.where(
         (p) =>

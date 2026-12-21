@@ -83,6 +83,7 @@ extension BottleTracker on Journal {
     if (!length.isFinite || length > 730) return null;
     final days = length.ceil();
     final until = day(offset(now(), days));
+    if ((limit(item)??'9999').compareTo(today)<=0) return null;
     final lead = (int.tryParse('${item['lead']}') ?? 7).clamp(1, 28).toInt();
     return BottleForecast(
       days,
@@ -126,7 +127,7 @@ extension BottleTracker on Journal {
   }
 
   List<RowData> alternatives(RowData item, {num? cap}) =>
-      rankOwned(today, role: item['role'], budget: cap ?? number(p['budget']))
+      item['role']=='Other' ? []:rankOwned(today, role: item['role'], budget: cap ?? number(p['budget']))
           .where(
             (r) =>
                 r['id'] != item['id'] &&

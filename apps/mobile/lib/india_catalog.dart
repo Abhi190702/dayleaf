@@ -257,7 +257,7 @@ final indiaIndex = const [
     'salicylic-acid-serum',
     'Salicylic Acid Acne Defence Face Serum',
   ),
-].map(_directoryListing).toList(growable:false);
+].map(_directoryListing).toList(growable: false);
 
 Uri? photoUri(dynamic value, String host) {
   if (value is Map) value = value['src'] ?? value['url'];
@@ -340,7 +340,7 @@ class IndiaLookup {
 
   Future<Uint8List> _read(Uri u, bool image) async {
     if (_closed) throw StateError('Cancelled');
-    if(_paused.contains(u.host))throw const FormatException('Rate limit');
+    if (_paused.contains(u.host)) throw const FormatException('Rate limit');
     if (transport != null) return transport!(u, image);
     final req = await _client.getUrl(u);
     req.followRedirects = false;
@@ -350,7 +350,7 @@ class IndiaLookup {
     );
     req.headers.set('Accept', image ? 'image/*' : 'application/json');
     final res = await req.close();
-    if(res.statusCode==429)_paused.add(u.host);
+    if (res.statusCode == 429) _paused.add(u.host);
     final type = res.headers.contentType?.mimeType ?? '';
     if (res.statusCode != 200 ||
         (image
@@ -425,7 +425,7 @@ class IndiaLookup {
         if (handles.isEmpty) rethrow;
       }
     }
-    if(_paused.contains(host))throw const FormatException('Rate limit');
+    if (_paused.contains(host)) throw const FormatException('Rate limit');
     if (handles.isEmpty) return [];
     bool inr = false;
     try {

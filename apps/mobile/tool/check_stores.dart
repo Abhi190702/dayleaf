@@ -2,9 +2,23 @@
 import 'dart:io';
 import 'package:dayleaf/india_catalog.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final client = IndiaLookup();
   try {
+    if(args.contains('--photos-only')){
+      final checked=<String>{};
+      for(final item in indiaIndex){
+        final image=item.image;
+        if(image==null||!checked.add(image.host))continue;
+        try {
+          final bytes=await client.picture(item);
+          stdout.writeln('${item.brand} · directory thumbnail ${bytes.length} bytes');
+        }catch(e){
+          stdout.writeln('${item.brand} · thumbnail unavailable (${e.runtimeType})');
+        }
+      }
+      return;
+    }
     for (final host in indiaStores.keys) {
       final seed = indiaIndex.firstWhere((x) => x.host == host);
       try {

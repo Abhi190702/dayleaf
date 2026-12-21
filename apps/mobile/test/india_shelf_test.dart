@@ -10,24 +10,39 @@ import 'domain_test.dart' show sample;
 
 void main() {
   final seed = indiaIndex.first;
-  test('Reference prices never become purchases and saved photo links are restricted',(){
-      expect(indiaIndex.where((x)=>x.image!=null).length,13);
-      expect(indiaIndex.where((x)=>x.paise!=null).length,8);
-      for(final x in indiaIndex){
-        expect(x.checked,isNull);
-        expect(x.draft(inr:true)['cost'],isNull);
-        if(x.image!=null)expect(photoUri(x.image.toString(),x.host),x.image);
+  test(
+    'Reference prices never become purchases and saved photo links are restricted',
+    () {
+      expect(indiaIndex.where((x) => x.image != null).length, 13);
+      expect(indiaIndex.where((x) => x.paise != null).length, 8);
+      for (final x in indiaIndex) {
+        expect(x.checked, isNull);
+        expect(x.draft(inr: true)['cost'], isNull);
+        if (x.image != null) {
+          expect(photoUri(x.image.toString(), x.host), x.image);
+        }
       }
-  });
-  test('Ask respects the lower cap and explains user observations',(){
-    final j=sample();
-    j.p['budget']='650';
-    j.products.first['outcomeLog']=[{'goal':'Dry skin','value':'Better','date':j.today}];
-    final answer=LocalResult.read(LocalIntent.detect('Is Cloud wash working for me?',[]),j,'guest');
-    expect(answer.lines.join(' '),contains('1 better'));
-    final result=LocalResult.read(LocalIntent.detect('Recommend a cleanser under ₹400',[]),j,'guest');
-    expect(result.priceLimit,'400');
-    expect(result.lines.join(' '),isNot(contains('First choice')));
+    },
+  );
+  test('Ask respects the lower cap and explains user observations', () {
+    final j = sample();
+    j.p['budget'] = '650';
+    j.products.first['outcomeLog'] = [
+      {'goal': 'Dry skin', 'value': 'Better', 'date': j.today},
+    ];
+    final answer = LocalResult.read(
+      LocalIntent.detect('Is Cloud wash working for me?', []),
+      j,
+      'guest',
+    );
+    expect(answer.lines.join(' '), contains('1 better'));
+    final result = LocalResult.read(
+      LocalIntent.detect('Recommend a cleanser under ₹400', []),
+      j,
+      'guest',
+    );
+    expect(result.priceLimit, '400');
+    expect(result.lines.join(' '), isNot(contains('First choice')));
   });
   final time = DateTime(2026, 12, 21);
   RowData pack(String handle) => {
@@ -218,6 +233,20 @@ void main() {
       expect(j.careFocus, isEmpty);
     },
   );
+  test('Dry hair and dry skin use different roles and enforce the spending limit',(){
+    final j=sample();
+    j.p['budget']='600';
+    j.data['products'].addAll([
+      {...j.products.first,'id':'hair','name':'Silk','role':'Conditioner','cost':'375'},
+      {...j.products.first,'id':'skin','name':'Spring','role':'Moisturiser','cost':'400'},
+    ]);
+    LocalResult answer(String q)=>LocalResult.read(LocalIntent.detect(q,[]),j,'guest');
+    final hair=answer('Best product for dry frizzy hair under ₹450');
+    expect(hair.cited,['hair']);expect(hair.priceLimit,'450');expect(hair.marketRole,'Conditioner');
+    expect(answer('Recommend something for dry skin under ₹350').cited,isEmpty);
+    expect(answer('Suggest a product for dry skin under ₹450').cited,['skin']);
+    expect(answer('Suggest a product for dry skin, owned only').marketRole,isNull);
+  });
   testWidgets(
     'Open offline directory, select exact azelaic cream, verify editable form',
     (tester) async {

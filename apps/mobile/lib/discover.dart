@@ -18,7 +18,11 @@ extension _Discover on _App {
     return const Icon(Icons.inventory_2_outlined);
   }
 
-  Future<void> discover({String initial = '', String? category,String? priceLimit}) async {
+  Future<void> discover({
+    String initial = '',
+    String? category,
+    String? priceLimit,
+  }) async {
     final owner = uid, target = j;
     final local = <String, dynamic>{
       if (initial.trim().isNotEmpty) 'filter': initial,
@@ -29,8 +33,8 @@ extension _Discover on _App {
               .firstOrNull
               ?.key ??
           'all',
-      if (currency == 'INR' && (priceLimit??p['budget']) != null)
-        'price': (priceLimit??p['budget']).toString(),
+      if (currency == 'INR' && (priceLimit ?? p['budget']) != null)
+        'price': (priceLimit ?? p['budget']).toString(),
     };
     final results = <Listing>[];
     final images = <Uri, Uint8List>{};
@@ -113,32 +117,42 @@ extension _Discover on _App {
       }
     }
 
-
     Future<void> loadPhotos(List<Listing> cards, VoidCallback update) async {
-      if(working || !valid())return;
-      if(!online())await personalisation();
-      if(!online())return;
-      final selected=cards.where((x)=>x.image!=null&&!images.containsKey(x.image)).toList();
-      if(selected.isEmpty)return;
-      final hosts=selected.map((e)=>e.image!.host).toSet();
-      if(!await confirm('Load ${selected.length} directory photos?', '${hosts.join(", ")}\n\nRequest only the public images for ${selected.map((e)=>e.name).join(", ")}. These sites see your IP and which images you request. Your journal stays here.',yes:'Load photos'))return;
-      if(!online()||working)return;
-      working=true;
-      int count=0;
+      if (working || !valid()) return;
+      if (!online()) await personalisation();
+      if (!online()) return;
+      final selected = cards
+          .where((x) => x.image != null && !images.containsKey(x.image))
+          .toList();
+      if (selected.isEmpty) return;
+      final hosts = selected.map((e) => e.image!.host).toSet();
+      if (!await confirm(
+        'Load ${selected.length} directory photos?',
+        '${hosts.join(", ")}\n\nRequest only the public images for ${selected.map((e) => e.name).join(", ")}. These sites see your IP and which images you request. Your journal stays here.',
+        yes: 'Load photos',
+      )) {
+        return;
+      }
+      if (!online() || working) return;
+      working = true;
+      int count = 0;
       update();
-      for(final item in selected){
-        if(!online())return;
-        try{
-          final picture=await client.picture(item);
-          if(!online())return;
-          images[item.image!]=picture;
+      for (final item in selected) {
+        if (!online()) return;
+        try {
+          final picture = await client.picture(item);
+          if (!online()) return;
+          images[item.image!] = picture;
           count++;
           update();
-        }catch(_){/* The user can supply a private photo instead. */}
+        } catch (_) {
+          /* The user can supply a private photo instead. */
+        }
       }
-      if(!valid())return;
-      report='Loaded $count of ${selected.length} photos. You can also add your own.';
-      working=false;
+      if (!valid()) return;
+      report =
+          'Loaded $count of ${selected.length} photos. You can also add your own.';
+      working = false;
       update();
     }
 
@@ -172,8 +186,15 @@ extension _Discover on _App {
             )
             .toList();
         final showGoals = j.careFocus;
-        final references=known.where((e)=>!badCap && e.paise!=null && (cap==null || e.paise!<=cap)).toList();
-        final unknown=known.where((e)=>e.paise==null).toList();
+        final references = known
+            .where(
+              (e) =>
+                  !badCap &&
+                  e.paise != null &&
+                  (cap == null || e.paise! <= cap),
+            )
+            .toList();
+        final unknown = known.where((e) => e.paise == null).toList();
         final excluded = j.products
             .where(
               (r) =>
@@ -194,9 +215,9 @@ extension _Discover on _App {
             (x.available == false || hidden(x) ? -100 : 0) +
             (x.role == category ? 10 : 0) +
             showGoals.where((g) => goalRoles[g]!.contains(x.role)).length;
-        references.sort((a,b){
-          final c=rank(b).compareTo(rank(a));
-          return c!=0?c:a.paise!.compareTo(b.paise!);
+        references.sort((a, b) {
+          final c = rank(b).compareTo(rank(a));
+          return c != 0 ? c : a.paise!.compareTo(b.paise!);
         });
         shown.sort((a, b) {
           final c = rank(b).compareTo(rank(a));
@@ -265,7 +286,11 @@ extension _Discover on _App {
                       : "Stock unknown"}',
                 )
               else
-                caption(item.paise==null?'Pack or price unverified · check the exact listing':'Reference price · $referenceDate · check current offer'),
+                caption(
+                  item.paise == null
+                      ? 'Pack or price unverified · check the exact listing'
+                      : 'Reference price · $referenceDate · check current offer',
+                ),
               if (hidden(item))
                 Text(
                   'Review your previous avoidance or reaction.',
@@ -373,8 +398,16 @@ extension _Discover on _App {
             button('Stop search', back, secondary: true),
           ] else
             button('Search online & load photos', () => check(update)),
-          if(!working && [...references,...unknown].any((e)=>e.image!=null && !images.containsKey(e.image)))
-            button('Load directory photos',()=>loadPhotos([...references,...unknown],update),secondary:true),
+          if (!working &&
+              [
+                ...references,
+                ...unknown,
+              ].any((e) => e.image != null && !images.containsKey(e.image)))
+            button(
+              'Load directory photos',
+              () => loadPhotos([...references, ...unknown], update),
+              secondary: true,
+            ),
           if (report != null) caption(report!),
           if (picks.length > shown.length)
             caption(
@@ -391,13 +424,16 @@ extension _Discover on _App {
             ),
             ...shown.map(row),
           ],
-          if(references.isNotEmpty)...[
+          if (references.isNotEmpty) ...[
             heading('Reference packs'),
-            caption('Brand pages checked $referenceDate. Verify today’s price, size, stock and ingredients before buying.'),
+            caption(
+              'Brand pages checked $referenceDate. Verify today’s price, size, stock and ingredients before buying.',
+            ),
             ...references.map(row),
           ],
-          if(known.length>references.length+unknown.length)caption('Some reference packs exceed the price limit.'),
-          if(unknown.isNotEmpty)...[
+          if (known.length > references.length + unknown.length)
+            caption('Some reference packs exceed the price limit.'),
+          if (unknown.isNotEmpty) ...[
             heading('Product directory'),
             caption('Prices unknown · excluded from budget ranking'),
             ...unknown.map(row),
