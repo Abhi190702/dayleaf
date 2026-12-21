@@ -469,6 +469,7 @@ extension _Care on _App {
       subtitle: Text(
         [
           s['bottle'],
+          if (s['at'] != null) 'Reminder · ${s["at"]}',
           '${s["minutes"]} min',
           if (snoozed)
             'Until ${DateFormat.Hm().format(DateTime.parse(e["target"]))}'

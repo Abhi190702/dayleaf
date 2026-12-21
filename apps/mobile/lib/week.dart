@@ -294,6 +294,59 @@ class WeekDraft {
   final mealChanges = <String, RowData>{};
   final wished = <RowData>[];
   final skipped = <String>{};
+  final pairs = <Set<String>>[];
+  Set<String> get changedDates => {
+    ...edits.keys,
+    for (final slot in mealChanges.keys) slot.split(" ").first,
+  };
+  String mealSlot = 'Lunch';
+  static WeekDraft meals(Journal j, String owner, String slot, int servings) {
+    if (!j.enabled.contains('Food') ||
+        !['Breakfast', 'Lunch', 'Dinner'].contains(slot) ||
+        servings < 1 ||
+        servings > 12) {
+      throw StateError('Enable Food and choose 1–12 servings.');
+    }
+    final recipes = rows(j.data['recipes'])
+        .where(
+          (r) =>
+              eligible(r, j.p) &&
+              r['ingredients'] is String &&
+              (r['ingredients'] as String)
+                  .split(',')
+                  .every((s) => ingredient.hasMatch(s.trim())),
+        )
+        .toList();
+    if (recipes.isEmpty) {
+      throw StateError('Review recipes and meal exclusions first.');
+    }
+    final d = WeekDraft._(
+      owner,
+      WeekIntent(start: j.today, limit: 120, wash: [], areas: ['Food']),
+      binding(j),
+      j.now().add(const Duration(minutes: 15)),
+      id(),
+    )..mealSlot = slot;
+    for (int i = 0; i < 7; i++) {
+      final date = day(offset(j.now(), i));
+      d.before[date] = [];
+      d.after[date] = [];
+      if (j.data['meals']['$date $slot'] != null) continue;
+      d._change(
+        j,
+        WeekOp(WeekKind.meal, date, recipes[i % recipes.length]['id']),
+      );
+      d.mealChanges['$date $slot']!['servings'] = '$servings';
+    }
+    if (d.mealChanges.isEmpty) {
+      throw StateError('All seven slots already have meals.');
+    }
+    d.notes.add(
+      'Only empty slots change. Check every ingredient and allergen label. Nutrition and prices unknown.',
+    );
+    return d;
+  }
+
   String get end => after.keys.last;
   bool get valid => issues.isEmpty && after.isNotEmpty;
   int minutes(String date, String slot) => after[date]!
@@ -332,8 +385,8 @@ class WeekDraft {
       ..['wash'] = wash.toList()
       ..['Morning'] = '${spec.limit}'
       ..['priorities'] = [
-        'Hair',
         ...List<String>.from(j.p['priorities'] ?? []),
+        if (wash.isNotEmpty && spec.areas.contains('Hair')) 'Hair',
       ];
     final view = Journal({...j.data, 'profile': profile}, clock: j.now);
     final stable = <String, String>{};
@@ -357,6 +410,14 @@ class WeekDraft {
           .fold<int>(0, (n, s) => n + int.parse(s['minutes']));
       var used = occupied;
       final proposals = view.propose(start: date, occurrence: true);
+      if (wash.contains(week[DateTime.parse(date).weekday - 1]) &&
+          spec.areas.contains('Hair') &&
+          !proposals.any((s) => s['role'] == 'Shampoo' && view.due(s, date)) &&
+          !next.any((s) => s['role'] == 'Shampoo')) {
+        draft.notes.add(
+          '$date · Wash does not fit the available evening time or is paused. Check your evening limit and priorities.',
+        );
+      }
       for (final source in proposals) {
         if (!spec.areas.contains(source['dept']) ||
             keep(source) ||
@@ -420,7 +481,7 @@ class WeekDraft {
         j.data['recipes'],
       ).firstWhere((r) => r['id'] == op.value);
       if (!eligible(dish, j.p)) throw StateError('Review meal exclusions.');
-      final slot = '${op.ref} Lunch';
+      final slot = '${op.ref} $mealSlot';
       if (j.data['meals'][slot] != null) {
         throw StateError('Lunch is already planned.');
       }
@@ -479,6 +540,7 @@ class WeekDraft {
         if (after[to]!.any((r) => r['id'] == s['id'])) {
           throw StateError('Already scheduled that day.');
         }
+        pairs.add({key.first, to});
         steps.remove(s);
         after[to]!.add(s);
       default:
@@ -491,6 +553,16 @@ class WeekDraft {
     for (final date in after.keys) {
       final next = after[date]!, previous = before[date]!;
       final morning = minutes(date, 'Morning');
+      if (intent.moveFrom != null && !intent.wash.contains(intent.moveFrom)) {
+        issues.add('There is no wash to move on ${intent.moveFrom}.');
+      }
+      if (skipped.contains(date)) continue;
+      final wash = next.where((s) => s['role'] == 'Shampoo').firstOrNull;
+      if (next.any((s) => s['role'] == 'Conditioner') &&
+          wash == null &&
+          previous.any((s) => s['role'] == 'Shampoo')) {
+        issues.add('$date · Move or pause both wash steps together.');
+      }
       if (morning > intent.limit) {
         issues.add(
           '$date · $morning min required. Raise the limit by ${morning - intent.limit} min or edit a protected step.',
@@ -540,6 +612,22 @@ class WeekDraft {
         j.data['receipt']?['key'] == key) {
       throw StateError('This draft is stale. Review a new preview.');
     }
+    for (final pair in pairs) {
+      if (pair.intersection(skipped).length == 1) {
+        throw StateError('Include both sides of the move.');
+      }
+    }
+    if (intent.moveFrom != null) {
+      final move = after.keys.where(
+        (d) => [
+          intent.moveFrom,
+          intent.moveTo,
+        ].contains(week[DateTime.parse(d).weekday - 1]),
+      );
+      if (move.where(skipped.contains).length == 1) {
+        throw StateError('Include both wash days together.');
+      }
+    }
     _validate(j);
     if (!valid) throw StateError(issues.firstOrNull ?? 'No eligible change.');
     final next = copy(j.data);
@@ -559,11 +647,17 @@ class WeekDraft {
         applied[ref] = edit.value;
       }
     }
+    final selectedMeals = <String, dynamic>{};
     for (final e in mealChanges.entries) {
+      if (skipped.contains(e.key.split(' ').first)) continue;
+      if (!eligible(e.value, j.p) || next['meals'][e.key] != null) {
+        throw StateError('Meal needs review.');
+      }
       next['meals'][e.key] = e.value;
+      selectedMeals[e.key] = e.value;
     }
     next['products'].addAll(wished);
-    if (applied.isEmpty && mealChanges.isEmpty && wished.isEmpty) {
+    if (applied.isEmpty && selectedMeals.isEmpty && wished.isEmpty) {
       throw StateError('No changes selected.');
     }
     next['receipt'] = {
@@ -572,7 +666,7 @@ class WeekDraft {
       'end': end,
       'old': prior,
       'applied': applied,
-      'meals': mealChanges,
+      'meals': selectedMeals,
       'wish': wished,
       'enabled': reminders && next['remind'] != true,
     };

@@ -103,7 +103,7 @@ def verify(folder, create=False):
         for name, abi in names.items():
             shutil.copyfile(f"apps/mobile/build/app/outputs/flutter-apk/app-{abi}-release.apk", folder / name)
     results = [inspect(folder / n, abi, "app.dayleaf.dayleaf.preview", version, certificate) for n, abi in names.items()]
-    manifest = dict(tag=tag, revision=revision, channel=os.environ["CHANNEL"],
+    manifest = dict(tag=tag, revision=revision, channel=os.environ["DAYLEAF_CHANNEL"],
                     flutter="3.44.4", java="21", buildTools="36.0.0", runtime="LiteRT-LM 0.21.0",
                     modelSha256="2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
                     signing="temporary non-production", apks=results)
@@ -111,7 +111,7 @@ def verify(folder, create=False):
         (folder / "build-info.json").write_text(json.dumps(manifest, indent=2) + "\n")
         notes = Path("docs/Preview.md").read_text().replace("@APK@", next(iter(names)))
         proof = ("Qwen Android inference is UNVERIFIED. Experimental device check only."
-                 if os.environ["CHANNEL"] == "experimental" else
+                 if os.environ["DAYLEAF_CHANNEL"] == "experimental" else
                  "Qwen offline inference tested on an Android 15 x86_64 emulator. Physical ARM64 verification outstanding.")
         (folder / "INSTALL.md").write_text(notes.replace("@PROOF@", proof))
     require(json.loads((folder / "build-info.json").read_text()) == manifest, "manifest mismatch")

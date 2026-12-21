@@ -1,8 +1,5 @@
 name: Android Qwen sizing
 on:
-  push:
-    branches: [codex/qwen3-offline-release]
-    paths: [.github/workflows/size.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,7 +48,7 @@ jobs:
           cp "$dir"/app-*-release.apk "$RUNNER_TEMP/after"
           stat -c 'Optimized %n %s' "$RUNNER_TEMP/after"/*.apk
           signer=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/after/app-arm64-v8a-release.apk" | awk '/certificate SHA-256 digest/ {print $NF}')
-          export CERTIFICATE="$signer" REVISION="$(git rev-parse HEAD)" CHANNEL=test TAG=v1.1.0-rc.1 TARGETS=both
+          export CERTIFICATE="$signer" REVISION="$(git rev-parse HEAD)" DAYLEAF_CHANNEL=test TAG=v1.1.0-rc.1 TARGETS=both
           (cd ../.. && python scripts/apk_check.py "$RUNNER_TEMP/dry-run" --create)
           flutter build apk --release --no-pub
           cp "$dir/app-release.apk" "$RUNNER_TEMP/after/universal.apk"

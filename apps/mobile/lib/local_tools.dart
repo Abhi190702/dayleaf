@@ -102,7 +102,7 @@ class LocalIntent {
         tools.add(ReadTool.findMealOptions);
         groups.add('Meals');
       }
-      if (plan && !meal) {
+      if (plan && !meal && !matches("review the last seven days")) {
         tools.addAll([
           ReadTool.getPlan,
           ReadTool.buildDraft,
@@ -110,7 +110,9 @@ class LocalIntent {
         ]);
         groups.addAll(['Routine', 'Profile', 'Shelf']);
       }
-      if (matches(r'check.ins?|my progress|week(ly)? review|how did i do')) {
+      if (matches(
+        r'check.ins?|my progress|week(ly)? review|how did i do|review the last seven days',
+      )) {
         tools.add(ReadTool.getCheckInSummary);
         groups.add('Progress');
       }
@@ -219,6 +221,23 @@ class LocalResult {
         ReadTool.findMealOptions,
         '${meals.length} meal options. Check every ingredient and allergen label.',
       );
+      if (!i.hypothetical && WeekIntent.asksForPlan(q)) {
+        try {
+          final slot = q.contains("breakfast")
+              ? "Breakfast"
+              : q.contains("dinner")
+              ? "Dinner"
+              : "Lunch";
+          final servings =
+              int.tryParse(
+                RegExp(r'(\d+)\s*servings?').firstMatch(q)?[1] ?? '1',
+              ) ??
+              1;
+          r.draft = WeekDraft.meals(j, owner, slot, servings);
+        } on StateError catch (e) {
+          r.lines.add(e.message);
+        }
+      }
       if (meals.isEmpty) {
         r.lines.add(
           'No matching meals. Review your cooking time and exclusions.',
@@ -250,7 +269,7 @@ class LocalResult {
         r.lines.addAll(draft.notes.take(2));
         r.fact(
           ReadTool.getAvailability,
-          '${spec.areas.join(", ")}. Wash days ${spec.wash.join(", ")}. Timings require approval.',
+          '${spec.areas.join(", ")}. Wash days ${draft.after.entries.where((e) => e.value.any((s) => s["role"] == "Shampoo")).map((e) => e.key).join(", ")}. Timings require approval.',
         );
       } on StateError catch (e) {
         r.problem = e.message;

@@ -10,7 +10,7 @@ repo = os.environ['GITHUB_REPOSITORY']
 root = f"repos/{repo}"
 folder = Path("stage")
 version, tag, revision, names = settings()
-preview = os.environ["CHANNEL"]
+preview = os.environ["DAYLEAF_CHANNEL"]
 expected_title = f"Dayleaf {tag} · {preview} · temporary test signing"
 
 

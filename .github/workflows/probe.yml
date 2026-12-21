@@ -9,7 +9,7 @@ permissions:
 env:
   TAG: v1.1.0-rc.1
   REVISION: ${{ github.sha }}
-  CHANNEL: test
+  DAYLEAF_CHANNEL: test
   TARGETS: both
   DAYLEAF_PACKAGE: app.dayleaf.dayleaf.preview
 jobs:
@@ -65,6 +65,8 @@ jobs:
           python scripts/apk_check.py stage --create
           echo "cert=$CERTIFICATE" >> "$GITHUB_OUTPUT"
           echo "sums=$(sha256sum stage/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Lint after release registrant generation
+        run: cd android && ./gradlew :app:lintRelease
       - name: Archive immutable test bytes
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -100,6 +102,11 @@ jobs:
         run: |
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm' -o "$RUNNER_TEMP/qwen.litertlm"
           echo '2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8  '"$RUNNER_TEMP/qwen.litertlm" | sha256sum -c -
+      - name: Reclaim space on disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Ruby
+          df -h /
       - name: Enable KVM on disposable runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

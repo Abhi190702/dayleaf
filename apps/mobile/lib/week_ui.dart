@@ -162,6 +162,8 @@ extension _Week on _App {
         draft.intent.skinTime != null || draft.intent.hairTime != null;
     await page('Your week', (update) {
       final d = draft;
+      final food = d.mealChanges.isNotEmpty;
+      final meal = d.mealChanges['$selected ${d.mealSlot}'];
       final steps = d.after[selected]!;
       final old = d.before[selected]!;
       final removed = old.where((s) => !steps.any((v) => s['id'] == v['id']));
@@ -171,9 +173,13 @@ extension _Week on _App {
       return [
         panel([
           caption('${d.intent.start}   –   ${d.end}'),
-          heading('${d.intent.limit} min mornings'),
+          heading(
+            food
+                ? '${d.mealSlot} for the week'
+                : '${d.intent.limit} min mornings',
+          ),
           Text(
-            '${d.edits.keys.where((k) => !d.skipped.contains(k)).length} days with changes · No purchases',
+            '${d.changedDates.where((k) => !d.skipped.contains(k)).length} days with changes · No purchases',
           ),
           if (d.intent.budget != null)
             caption(
@@ -198,7 +204,37 @@ extension _Week on _App {
               ),
           ],
         ),
-        if (d.edits.containsKey(selected))
+        if (food) ...[
+          if (meal != null)
+            tile(
+              meal['name'],
+              '${meal["minutes"]} min · ${meal["servings"]} servings\n${meal["ingredients"]}',
+              Icons.restaurant,
+              () async {
+                final amount = int.tryParse(
+                  await askText('Servings · 1 to 12') ?? '',
+                );
+                if (amount != null && amount >= 1 && amount <= 12) {
+                  meal['servings'] = '$amount';
+                  update();
+                }
+              },
+            )
+          else
+            caption('Keeping your existing meal.'),
+          ExpansionTile(
+            title: const Text('Shopping totals'),
+            children: [
+              for (final e in groceries(
+                d.mealChanges.entries
+                    .where((e) => !d.skipped.contains(e.key.split(' ').first))
+                    .map((e) => e.value),
+              ).entries)
+                ListTile(title: Text(e.key), trailing: Text(fmt(e.value))),
+            ],
+          ),
+        ],
+        if (d.changedDates.contains(selected))
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: !d.skipped.contains(selected),
@@ -312,7 +348,7 @@ extension _Week on _App {
         for (final note in d.notes) caption(note),
         for (final issue in d.issues)
           ListTile(leading: const Icon(Icons.info_outline), title: Text(issue)),
-        if (data['remind'] != true)
+        if (!food && data['remind'] != true)
           SwitchListTile(
             value: enable,
             onChanged: (v) {
@@ -343,17 +379,19 @@ extension _Week on _App {
               toast(e.message);
             }
           }),
-        button('Edit constraints', () => weekEditor(d), secondary: true),
-        button('Regenerate', () {
-          if (uid != d.owner) return;
-          try {
-            final fresh = WeekDraft.build(j, uid, d.intent);
-            back();
-            reviewWeek(fresh);
-          } on StateError catch (e) {
-            toast(e.message);
-          }
-        }, secondary: true),
+        if (!food)
+          button('Edit constraints', () => weekEditor(d), secondary: true),
+        if (!food)
+          button('Regenerate', () {
+            if (uid != d.owner) return;
+            try {
+              final fresh = WeekDraft.build(j, uid, d.intent);
+              back();
+              reviewWeek(fresh);
+            } on StateError catch (e) {
+              toast(e.message);
+            }
+          }, secondary: true),
         TextButton(
           onPressed: () {
             pendingWeek = null;

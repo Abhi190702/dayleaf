@@ -60,12 +60,14 @@ class QwenBridge {
     String question,
     List<RowData> history,
     String facts,
-    void Function(String) update,
-  ) async {
+    void Function(String) update, {
+    bool structured = false,
+  }) async {
     if (_listeners.isNotEmpty) throw const PlatformExceptionMessage('busy');
     var buffer = '';
     _listeners[id] = (text) {
       buffer += text;
+      if (structured) return;
       // Hold back split control sequences, even when split across tokens.
       if (buffer.contains('<') ||
           buffer.trimLeft().startsWith('{') ||
@@ -83,6 +85,12 @@ class QwenBridge {
       });
       if (!_listeners.containsKey(id)) {
         throw const PlatformExceptionMessage('cancelled');
+      }
+      // A structured reply is delivered only to the strict fact decoder.
+      // It cannot be rendered as chat text or used as an action.
+      if (structured) {
+        update(buffer.trim());
+        return;
       }
       if (buffer.trim().isEmpty ||
           RegExp(

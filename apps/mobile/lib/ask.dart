@@ -550,12 +550,14 @@ extension _Ask on _App {
               (s) {
                 output = s;
               },
+              structured: true,
             );
             if (key != requestId || j0 != target) return;
             selected = local.decode(output);
             if (selected != null) break;
           }
           response['tool'] = true;
+          response['modelSelection'] = selected?['ref'];
           response['source'] = local.intent.ingredient;
           response['access'] = local.intent.groups.toList();
           response['text'] = [
@@ -638,7 +640,9 @@ extension _Ask on _App {
         };
       }
       response['interrupted'] = false;
-      (data['lastSuccess'] ??= {})[route] = j.now().toIso8601String();
+      if (local == null || local.facts.isNotEmpty) {
+        (data['lastSuccess'] ??= {})[route] = j.now().toIso8601String();
+      }
     } catch (e) {
       if (key == requestId) {
         response['error'] = route == 'qwen'
@@ -887,6 +891,17 @@ extension _Ask on _App {
                         'Checked on this phone · ${(m["access"] as List).join(" · ")}',
                       ),
                     SelectableText(m['text'], style: t.textTheme.bodyLarge),
+                    if (m['tool'] == true)
+                      ExpansionTile(
+                        title: const Text('See facts used'),
+                        children: [
+                          for (final r in rows(jsonDecode(m['context'])))
+                            ListTile(
+                              title: Text(r['summary']),
+                              subtitle: Text(r['ref']),
+                            ),
+                        ],
+                      ),
                     if (m['source'] == 'niacinamide')
                       TextButton(
                         onPressed: () => launchUrl(
@@ -955,7 +970,9 @@ extension _Ask on _App {
               child: TextButton.icon(
                 onPressed: records,
                 icon: const Icon(Icons.add_circle_outline),
-                label: Text('Use my records · ${using.length}'),
+                label: Text(
+                  'Use my records · ${route == "qwen" ? localAccess.length : using.length}',
+                ),
               ),
             ),
           Row(

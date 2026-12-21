@@ -17,7 +17,7 @@ sys.argv[1] = str(path)
 abis = d.shell("getprop","ro.product.cpu.abilist").strip().split(",")
 print("Device ABIs", abis)
 require(abi in abis, "unsupported ABI")
-if abi == "x86_64" and os.getenv("CHANNEL") == "test" and folder.name == "stage":
+if abi == "x86_64" and os.getenv("DAYLEAF_CHANNEL") == "test" and folder.name == "stage":
     q.main()
 else:
     d.run()

@@ -260,6 +260,37 @@ void main() {
     expect(progressNote(j), contains('2 comfortable'));
     expect(progressNote(j), contains('5 days without'));
   });
+  test(
+    'Meal changes apply only selected empty slots and respect exclusions',
+    () {
+      final j = setup();
+      j.p['modules'].add('Food');
+      j.p['foodAllergies'] = 'milk';
+      j.data['recipes'] = [
+        {
+          'id': 'a1',
+          'name': 'Yogurt',
+          'ingredients': 'Yogurt 100 g',
+          'minutes': '2',
+        },
+        {
+          'id': 'a2',
+          'name': 'Fruit',
+          'ingredients': 'Banana 1 piece',
+          'minutes': '2',
+        },
+      ];
+      j.data['meals']['2026-12-21 Lunch'] = {'name': 'Prior'};
+      final d = WeekDraft.meals(j, 'guest', 'Lunch', 2);
+      d.skipped.add('2026-12-22');
+      j.data = d.prepare(j, 'guest');
+      expect(j.data['meals'].length, 6);
+      expect(j.data['meals']['2026-12-24 Lunch']['name'], 'Fruit');
+      expect(j.data['meals']['2026-12-24 Lunch']['servings'], '2');
+      j.data = undoWeek(j, d.key);
+      expect(j.data['meals'].length, 1);
+    },
+  );
   test('A20 sensitive and current information do not trigger model tools', () {
     expect(LocalIntent.detect('Diagnose my rash', []).sensitive, true);
     expect(LocalIntent.detect('Current price of shampoo?', []).live, true);
