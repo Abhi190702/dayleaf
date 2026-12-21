@@ -219,6 +219,7 @@ extension MemoryJournal on Journal {
       )
       .toList();
   List<String> reasons(RowData r) => [
+    for(final g in goalFit(r)) 'Your goal · $g',
     for (final f in matchesFor(r)) f.label,
     if (r['experience'] == 'Worked for me') 'You marked this as working',
     if (['Too heavy', 'Too expensive'].contains(r['experience']))

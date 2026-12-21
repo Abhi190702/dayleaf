@@ -112,6 +112,12 @@ List<String> purchaseOptions(
   return result;
 }
 
+bool stockQuestion(String text)=>RegExp(
+  r'run(?:ning)? (out|low)|how (long|many days|much).*(left|last|finish|remain)|refill|restock|repurchase|reorder|days left|deplet|almost empty|nearly empty|kitne din|khatam|खत्म|कितने दिन',
+).hasMatch(text)&& !text.contains('water bottle');
+bool goalQuestion(String text)=>RegExp(r'my (care )?goals?|goal progress|what should i do today|aaj kya|आज क्या').hasMatch(text);
+bool newChoice(String text)=>RegExp(r'alternative|replacement|buy instead|cheaper option').hasMatch(text);
+
 class LocalIntent {
   List<String> previouslyNamed = [];
   final String question;
@@ -145,6 +151,13 @@ class LocalIntent {
       r'live price|today.s price|latest (news|price)|current price|live news|weather today|आज की कीमत',
     );
     if (!sensitive && !live) {
+      if(stockQuestion(v)||newChoice(v)){
+        tools.add(ReadTool.searchOwned);groups.addAll(['Shelf','Profile']);
+      }
+      if(goalQuestion(v)){
+        tools.add(ReadTool.getCheckInSummary);
+        groups.addAll(['Routine','Progress','Profile']);
+      }
       final meal = matches(
         r'meal|diet|lunch|breakfast|dinner|recipe|khana|खाना',
       );
@@ -275,7 +288,7 @@ class LocalResult {
   final cited = <String>[];
   final facts = <RowData>[];
   WeekDraft? draft;
-  String? problem;
+  String? problem, marketRole;
   final LocalIntent intent;
   LocalResult(this.intent);
   void fact(ReadTool tool, String summary) {
@@ -314,6 +327,40 @@ class LocalResult {
   }) {
     final r = LocalResult(i);
     final q = norm(i.question);
+    if(!i.planning && goalQuestion(q) && i.groups.contains('Routine')){
+      r.lines.add(j.goalProgress());return r;
+    }
+    if(!i.planning && (stockQuestion(q)||newChoice(q)) && i.groups.contains('Shelf')){
+      final ids=namedItems(q,j);
+      final role=roles.where((x)=>q.replaceAll('moisturizer','moisturiser').contains(norm(x))).firstOrNull;
+      final products=j.products.where((x)=>ids.isNotEmpty?ids.contains(x['id']):
+        x['state']=='Owned'&&(role==null||x['role']==role)&&
+        (i.ingredient==null||labelMatch(x,i.ingredient!)=='Listed')).toList();
+      final all=role==null&&ids.isEmpty&&i.ingredient==null;
+      if(all && !RegExp(r'which|any|all|stock|refill|running low|my shelf|products').hasMatch(q)){
+        r.lines.add('Which bottle do you mean? Include the product name and variant.');return r;
+      }
+      products.sort((a,b)=>(j.forecast(a)?.days??999).compareTo(j.forecast(b)?.days??999));
+      if(products.isEmpty)r.lines.add('No matching bottle. Add its exact name, quantity and amount per use on Shelf.');
+      final userCap=number(RegExp(r'(?:under|within|up to|budget)\s*(?:of\s*)?(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)').firstMatch(q)?[1]);
+      final personal=number(j.p['budget']);
+      final cap=personal==null||userCap!=null&&userCap<personal?userCap:personal;
+      for(final item in products.take(6)){
+        r.cited.add(item['id']);
+        r.lines.add('${titleOf(item)} · ${j.bottleStatus(item)}');
+        final other=j.alternatives(item,cap:cap).firstOrNull;
+        if(other!=null){
+          r.lines.add('Another owned ${item["role"]} · ${titleOf(other)} · ${j.p["currency"]} ${fmt(number(other["cost"]))} saved price. Compare the exact label before switching.');
+          r.cited.add(other['id']);r.why.addAll(j.reasons(other));
+        }else if(!all) {r.lines.add('No other eligible bottle in this category and budget.');}
+      }
+      if(products.length>6)r.lines.add('Showing 6 of ${products.length}. Open Shelf for the full list.');
+      if(!RegExp(r'owned only|no (new |more )?(purchase|spend|buy)|only what i own').hasMatch(q)){
+        r.lines.add('Check the brand page for the same pack or compare listings. A category match does not establish the same formula.');
+        r.marketRole=products.firstOrNull?['role']??role??'';
+      }
+      return r;
+    }
     if (r.resolveEvidence(j)) return r;
     if (i.tools.contains(ReadTool.getCheckInSummary)) {
       final note = progressNote(j);
@@ -407,7 +454,8 @@ class LocalResult {
       final role =
           named?['role'] ??
           roles.where((v) => q.contains(norm(v))).firstOrNull ??
-          (q.contains('सीरम') ? 'Serum' : null);
+          (q.contains('सीरम') ? 'Serum' : q.contains('moisturizer')?'Moisturiser':null);
+      if(RegExp('buy|shop|wish list|where can i get|purchase').hasMatch(q)&&!RegExp('owned only|no new|no purchase').hasMatch(q))r.marketRole=role??'';
       final all = j.products.where(
         (p) =>
             (role == null || p['role'] == role) &&

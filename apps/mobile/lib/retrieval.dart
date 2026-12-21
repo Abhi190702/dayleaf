@@ -77,7 +77,7 @@ extension Evidence on LocalResult {
     if (i.ingredient != null) {
       final name = i.ingredient!;
       final index = ingredientIds[name];
-      final source = name == 'niacinamide'
+      final source = name=='azelaic acid'?14:name=='ascorbic acid'?13:name == 'niacinamide'
           ? 0
           : name == 'retinol'
           ? 6

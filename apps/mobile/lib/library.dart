@@ -81,6 +81,21 @@ const library = [
     'https://eur-lex.europa.eu/eli/dec_impl/2025/1175/oj/eng',
   ),
   (
+    'Vitamin C serum',
+    'Some vitamin C formulations can help with uneven tone. Form, stability and tolerance matter. Keep sun protection in your routine.',
+    'Cleveland Clinic','https://health.clevelandclinic.org/vitamin-c-serum',
+  ),
+  (
+    'Azelaic acid',
+    'Azelaic acid creams can be used for acne. Formulations and instructions vary. Ask your pharmacist or clinician before changing a prescribed cream.',
+    'MedlinePlus','https://medlineplus.gov/druginfo/meds/a603020.html',
+  ),
+  (
+    'Dry or frizzy hair',
+    'A leave-in conditioner may help with tangles and frizz. Check whether the product is leave-in or rinse-out and follow the label.',
+    'American Academy of Dermatology','https://www.aad.org/public/everyday-care/hair-scalp-care/hair/leave-in-conditioner-tips',
+  ),
+  (
     'Urgent symptoms',
     'Sudden mouth or throat swelling or trouble breathing can be an emergency. Call local emergency services now.',
     'NHS',
@@ -171,6 +186,15 @@ Map<String, num> groceries(Iterable meals) {
   return result;
 }
 
+Set<int> productGuides(RowData item) => {
+  if(item['role']=='Moisturiser'||item['role']=='Cleanser')1,
+  if(item['role']=='Sunscreen')2,
+  if(roleDept(item['role'])=='Hair')3,
+  if(item['role']=='Lotion'||item['role']=='Body wash')7,
+  if(RegExp(r'vitamin c\b|ascorbic acid').hasMatch(norm(titleOf(item))) || labelMatch(item,'ascorbic acid')=='Listed')13,
+  if(norm(titleOf(item)).contains('azelaic acid')||labelMatch(item,'azelaic acid')=='Listed')14,
+  if(item['role']=='Conditioner')15,
+};
 const knowledgeVersion = '2026.12.21.1';
 const reviewedDates = {
   0: '2026-02-06',
@@ -182,6 +206,7 @@ List<int> guideIds(String q) {
   final text = norm(q);
   final matches = <int, int>{};
   const words = {
+    13:['vitamin c serum','vitamin c'], 14:['azelaic acid'], 15:['frizzy hair','dry hair'],
     1: ['face wash', 'cleansing', 'cleanser', 'moisturise', 'face washing'],
     2: ['sunscreen', 'spf', 'sun protection', 'uvb', 'sunburn', 'सनस्क्रीन'],
     3: [

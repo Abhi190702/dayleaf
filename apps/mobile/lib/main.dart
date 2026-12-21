@@ -18,6 +18,9 @@ import 'week.dart';
 import 'local_tools.dart';
 import 'lookup.dart';
 import 'calculations.dart';
+import 'india_catalog.dart';
+part 'discover.dart';
+part 'care_focus.dart';
 
 part 'week_ui.dart';
 part 'personalisation.dart';
@@ -168,9 +171,9 @@ Widget tile(
   String sub,
   IconData icon,
   VoidCallback tap, {
-  Widget? trailing,
+  Widget? trailing, Widget? leading,
 }) => ListTile(
-  leading: Icon(icon),
+  leading: leading??Icon(icon),
   title: Text(name),
   subtitle: sub.isEmpty ? null : Text(sub),
   trailing: trailing ?? const Icon(Icons.chevron_right_rounded),

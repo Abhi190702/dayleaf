@@ -242,7 +242,7 @@ extension _Personal on _App {
         setting(
           'online',
           'Online lookup',
-          'Show a public topic preview. Each search requires a separate approval.',
+          'Review reference or brand searches before any lookup. Each search requires approval.',
         ),
         caption(
           'Allow relevant records across chats. Off means Ask will request access for one chat. Temporary chats always start empty.',

@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: shelf-preview-${{ github.ref }}
+  group: shelf-ui-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -25,6 +25,7 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           flutter-version: 3.44.4
+          cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Report formatting changes
         run: |
@@ -36,6 +37,7 @@ jobs:
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub --reporter expanded
       - run: dart run tool/evaluate.dart
+      - run: git diff --exit-code -- lib test tool/check_stores.dart pubspec.lock
       - name: Build isolated Android debug APK
         run: |
           flutter build apk --debug --no-pub
