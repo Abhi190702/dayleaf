@@ -1,4 +1,14 @@
-# Dayleaf build record
+## Qwen3 upgrade · in development
+
+Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac16e7af97fcf52303`. Existing draft 490735884 remains untouched. There are no published tags and no owner signing configuration visible. Use the separate test identity only after verification. No physical device connected.
+
+- Clean pre-change checkout passed Flutter analysis, 25 Flutter tests, seven gateway tests and the SQLite migration check. Release measurements run in a clean detached worktree with temporary benchmark signing.
+- The pinned INT4 file matched the publisher's metadata and local SHA-256 at 977,184,032 bytes. LiteRT-LM 0.21.0 Android ships x86-64 and ARM64 libraries. Inference verification pending.
+- No personal devices or existing AVDs are used in this upgrade.
+
+## Earlier build
+
+
 
 Private Android testing · 1.0.0+1 · 2026-12-20 UTC. Specification Edition 3 read through section 15. See [the draft pull request](https://github.com/Abhi190702/dayleaf/pull/1) for the exact build revision, test results and downloadable artefacts after each push. No public release, paid API calls or external deployment.
 
