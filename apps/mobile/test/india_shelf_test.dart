@@ -283,12 +283,12 @@ void main() {
       await tester.tap(find.text('Shelf').last);
       await tester.pumpAndSettle();
       Future<void> choose(String title) async {
-        final button = find.text(title).first;
+        final button = find.text(title);
         await tester.scrollUntilVisible(
           button,
           230,
           scrollable: find.byType(Scrollable).first,
-          maxScrolls: 16,
+          maxScrolls: 32,
         );
         await tester.pumpAndSettle();
         await tester.ensureVisible(button);
