@@ -1,11 +1,15 @@
 """Install the actual APK into a fresh, disposable Android emulator and check offline use."""
+import os
 import re
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as xml
 
-package = "app.dayleaf.dayleaf.dev"
+package = os.environ.get("DAYLEAF_PACKAGE", "app.dayleaf.dayleaf.dev")
+if package not in {"app.dayleaf.dayleaf.preview", "app.dayleaf.dayleaf.dev", "app.dayleaf.dayleaf"}:
+    raise ValueError("Unexpected test package")
+component = package + "/app.dayleaf.dayleaf.MainActivity"
 
 
 def adb(*args):
@@ -33,18 +37,26 @@ def nodes():
     except (ValueError, xml.ParseError):
         return []
     return [
-        (n.get("content-desc") or n.get("text") or "", n.get("bounds"))
+        ("\n".join(filter(None, (n.get("content-desc"), n.get("text"), n.get("hint")))), n.get("bounds"))
         for n in root.iter("node") if n.get("package") == package
     ]
 
 
-def locate(label, tap=True, scroll=False):
-    for attempt in range(18):
+def locate(label, tap=True, scroll=False, exact=False):
+    for attempt in range(14):
         controls = nodes()
         for text, bounds in controls:
-            if not any(line.strip().startswith(label) for line in text.splitlines()):
+            if exact and text.strip() != label:
+                continue
+            # Flutter may merge an accessibility progress value into the period heading.
+            if not any(re.sub(r"^\d+(?:[.,]\d+)?%?,\s+", "", line.strip()).startswith(label)
+                       for line in text.splitlines()):
                 continue
             x, y, r, b = map(int, re.findall(r"\d+", bounds))
+            # The active period is a merged read-only progress panel whose bounds
+            # overlap the checklist. Tap only a different period's selector.
+            if label in {"Morning","Midday","Evening"} and re.search(r"\d+ / \d+", text):
+                tap = False
             if tap:
                 shell("input", "tap", str((r+x)//2), str((b+y)//2))
                 time.sleep(1)
@@ -57,6 +69,10 @@ def locate(label, tap=True, scroll=False):
 
 
 def run():
+    if not os.environ.get("GITHUB_ACTIONS") and os.environ.get("DISPOSABLE_DAYLEAF_QA") != "yes":
+        raise RuntimeError("Disposable test environment required")
+    if not re.fullmatch("emulator-[0-9]+", os.environ.get("ANDROID_SERIAL", "")):
+        raise RuntimeError("Select a disposable emulator serial explicitly")
     if shell("getprop", "ro.kernel.qemu").strip() != "1":
         raise RuntimeError("Require a disposable Android emulator")
     if package in shell("pm", "list", "packages", package):
@@ -71,7 +87,7 @@ def run():
     shell("wm", "density", "280")
     shell("svc", "wifi", "disable")
     shell("svc", "data", "disable")
-    start = ("am", "start", "-W", "-n", package+"/app.dayleaf.dayleaf.MainActivity")
+    start = ("am", "start", "-W", "-n", component)
     shell(*start)
     time.sleep(5)
     locate("Use on this phone", scroll=True)
@@ -85,6 +101,7 @@ def run():
     locate("Use this plan", scroll=True)
     locate("Today", False)
     locate("Morning", scroll=True)
+    locate("0 / 3", False)
     locate("Gentle cleanse")
     locate("1 / 3", False)
     time.sleep(3)

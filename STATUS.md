@@ -1,4 +1,26 @@
-# Dayleaf build record
+## Qwen3 upgrade · 1.1.0+2 test candidate
+
+Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac16e7af97fcf52303`. Existing draft 490735884 remains untouched. No owner signing configuration is available. The only eligible delivery channel is an isolated preview. See [PR 2](https://github.com/Abhi190702/dayleaf/pull/2) for engineering and final test outcomes, [the verification ledger](docs/Qwen.md) for limits, and [private releases](https://github.com/Abhi190702/dayleaf/releases) for the authoritative list of published assets. No physical device connected.
+
+- Clean pre-change checkout passed Flutter analysis, 25 Flutter tests, seven gateway tests and the SQLite migration check. Release measurements run in a clean detached worktree with temporary benchmark signing.
+- The pinned INT4 file matched the publisher's metadata and local SHA-256 at 977,184,032 bytes. LiteRT-LM 0.21.0 Android ships x86-64 and ARM64 libraries. Inference verification pending.
+- First release baseline failed during Java compilation. Flutter 3.44.4 left the debug integration test registrant in place with --no-pub. Regenerate the production registry, then recheck the lockfile. Host CPU inference completed 22 synthetic questions with significant arithmetic, date and language errors. Deterministic safeguards remain necessary.
+- Offline Qwen, a separate preview identity and an explicit Android test workflow are on the feature branch. Release build and Android inference checks are in progress.
+- First planner milestone passed 25 existing Flutter tests and 15 new Dart tests. This covers local constraints, calendar overlays, minute alarms, draft approval, rollback and adversarial text handling. Device-level checks remain separate.
+- Baseline run 50752214959 passed. ARM64 39,704,118 bytes, x86_64 42,690,516, ARMv7 31,243,606, universal 103,820,172. Engineering run 50752342395 built optimized packages but its emulator could not allocate an 8 GiB data partition. Device verification now runs separately against an immutable artifact.
+- A new widget test traverses the planner to durable apply and undo. Schema 1 encrypted roundtrip before and after the change passed. The combined suite has 42 tests.
+- Flutter now passes 43 tests including meal review. Native Gradle testDebugUnitTest passed 3 tests after a Maven DNS retry. Standalone lint hit the debug plugin registry, so CI now checks it after a release build. Device-only CI also requires a runner disk cleanup before provisioning Google APIs.
+- Qwen sizing run 50754161188 passed. ARM64 declined from 70,440,042 to 63,427,913 bytes with shrinking enabled. The model stays separate. Real Android inference and official signing are still pending.
+- The 45-test Flutter suite passed with the rendered synthetic week previews and updated shopping limits. Native test count is three. Android guest setup, preview and approval reached Today. The earlier check missed the accessible period name prefixed by a numeric progress value. The driver now handles that Android representation.
+- The pinned host model selected a real Dart-generated planner reference on its first attempt. Six native tests now pass including cancellation, overlapping work and retry. Android UI automation identified that tapping the active progress header registers a completion under the header. The driver now checks zero then one completed task and taps only an inactive selector.
+- Run 50757861511 packaged and verified both signed ABIs. Android lint reported two errors. The app now declares AppAuth 0.11.1 directly and uses the Android permission constant. Lint is mandatory on the PR and trusted release. Disposable test jobs cover verified import separately from Wi-Fi transfer, restart and removal.
+- Windows release lint passed with zero errors and 12 warnings. Debug Android run 50759773877 verified the model import and real CPU generation for initialization on API 35. The chat driver selected the introductory copy. The revised test targets the composer and records per-app storage, alarm times and cancellation. PR checks 50761609917 passed, including the fresh Flutter integration test and release lint. Run 50761603505 passed ARM64 via translation and Wi-Fi transfer, pause, retry and deletion. The original x86_64 chat test reached CPU readiness in 100,981 ms but hit the same composer targeting issue. The revised driver rechecks the identical signed files from artifact 17421902611.
+- Engineering preview 17421902611 was checked independently on Windows. The [offline QA run](https://github.com/Abhi190702/dayleaf/actions/runs/50768742421) exercises the same signed bytes with the corrected driver. The final [release workflow](https://github.com/Abhi190702/dayleaf/actions/workflows/release.yml) rebuilds on a specific trusted main SHA, rechecks both the in-app transfer and offline import path, and gates publication on those outcomes. Normal PR checks remain read-only.
+- No personal devices or existing AVDs are used in this upgrade.
+
+## Earlier build
+
+
 
 Private Android testing · 1.0.0+1 · 2026-12-20 UTC. Specification Edition 3 read through section 15. See [the draft pull request](https://github.com/Abhi190702/dayleaf/pull/1) for the exact build revision, test results and downloadable artefacts after each push. No public release, paid API calls or external deployment.
 

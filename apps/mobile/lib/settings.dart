@@ -28,7 +28,20 @@ extension _Settings on _App {
     if (data['remind'] == true) {
       times.addAll(reminderTimes(j));
     }
-    await device.invokeMethod('reminders', times.toList());
+    final owner = j0;
+    String? failure;
+    try {
+      final ok = await device.invokeMethod<bool>('reminders', times.toList());
+      if (ok != true && data['remind'] == true) {
+        failure = 'Reminders disabled in Android settings.';
+      }
+    } catch (_) {
+      failure = 'Reminders pending. Reopen Dayleaf to retry.';
+    }
+    if (owner == j0 && alarmIssue != failure) {
+      alarmIssue = failure;
+      redraw();
+    }
   }
 
   Future<void> exportData({bool csv = false, bool importing = false}) async {
@@ -82,6 +95,9 @@ extension _Settings on _App {
           temporary = null;
           composer.clear();
           using.clear();
+          localAccess.clear();
+          pendingWeek = null;
+          await localQwen.release().catchError((_) {});
           tab = 0;
           dept = null;
           period = '';

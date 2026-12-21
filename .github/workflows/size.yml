@@ -1,0 +1,68 @@
+name: Android Qwen sizing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reclaim space on the disposable GitHub Android runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+          cache: false
+
+      - name: Compare like-for-like Qwen builds
+        env:
+          DAYLEAF_PREVIEW: 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          export DAYLEAF_KEYSTORE="$RUNNER_TEMP/qa.jks"
+          trap 'rm -f "$DAYLEAF_KEYSTORE"' EXIT
+          export DAYLEAF_KEY_ALIAS=dayleaf-test
+          export DAYLEAF_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export DAYLEAF_KEY_PASSWORD="$DAYLEAF_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$DAYLEAF_KEYSTORE" -alias "$DAYLEAF_KEY_ALIAS" -storepass:env DAYLEAF_STORE_PASSWORD -keypass:env DAYLEAF_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Dayleaf Test Only'
+          flutter pub get --enforce-lockfile
+          mkdir -p "$RUNNER_TEMP"/{before,after,analysis}
+          flutter build apk --release --split-per-abi
+          git diff --exit-code pubspec.lock
+          dir=build/app/outputs/flutter-apk
+          cp "$dir"/app-*-release.apk "$RUNNER_TEMP/after"
+          stat -c 'Optimized %n %s' "$RUNNER_TEMP/after"/*.apk
+          signer=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/after/app-arm64-v8a-release.apk" | awk '/certificate SHA-256 digest/ {print $NF}')
+          export CERTIFICATE="$signer" REVISION="$(git rev-parse HEAD)" DAYLEAF_CHANNEL=test TAG=v1.1.0-rc.1 TARGETS=both
+          (cd ../.. && python scripts/apk_check.py "$RUNNER_TEMP/dry-run" --create)
+          flutter build apk --release --no-pub
+          cp "$dir/app-release.apk" "$RUNNER_TEMP/after/universal.apk"
+          stat -c 'Universal %n %s' "$RUNNER_TEMP/after/universal.apk"
+          DAYLEAF_UNSHRUNK=true flutter build apk --release --split-per-abi --no-pub
+          cp "$dir"/app-*-release.apk "$RUNNER_TEMP/before"
+          stat -c 'Unshrunk %n %s' "$RUNNER_TEMP/before"/*.apk
+          flutter build apk --release --target-platform=android-arm64 --analyze-size --no-pub
+          cp "$HOME"/.flutter-devtools/*code-size-analysis*.json "$RUNNER_TEMP/analysis/"
+          cp "$RUNNER_TEMP/dry-run/build-info.json" "$RUNNER_TEMP/analysis/"
+          (cd android && ./gradlew :app:dependencies --configuration releaseRuntimeClasspath) > "$RUNNER_TEMP/analysis/deps.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: analysis-${{ github.run_id }}
+          path: ${{ runner.temp }}/analysis/
+          if-no-files-found: error
+          retention-days: 7

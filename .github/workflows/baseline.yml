@@ -1,0 +1,54 @@
+name: Android release size baseline
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Reclaim space on the disposable GitHub Android runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+          cache: false
+      - name: Measure isolated pre-Qwen revision
+        working-directory: .
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/clean" 3e925289a2015c0db589e6ac16e7af97fcf52303
+          cd "$RUNNER_TEMP/clean/apps/mobile"
+          umask 077
+          export DAYLEAF_KEYSTORE="$RUNNER_TEMP/qa.jks"
+          trap 'rm -f "$DAYLEAF_KEYSTORE"' EXIT
+          export DAYLEAF_KEY_ALIAS=dayleaf-test
+          export DAYLEAF_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export DAYLEAF_KEY_PASSWORD="$DAYLEAF_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$DAYLEAF_KEYSTORE" -alias "$DAYLEAF_KEY_ALIAS" -storepass:env DAYLEAF_STORE_PASSWORD -keypass:env DAYLEAF_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Dayleaf Test Only'
+          flutter pub get --enforce-lockfile
+          # Refresh the release-only plugin registry, then verify the lock.
+          flutter build apk --release
+          git diff --exit-code pubspec.lock
+          stat -c 'Universal release %s' build/app/outputs/flutter-apk/app-release.apk
+          flutter build apk --release --split-per-abi --no-pub
+          for file in build/app/outputs/flutter-apk/app-*-release.apk
+          do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$file"
+            stat -c '%n %s' "$file"
+          done

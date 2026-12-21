@@ -171,6 +171,10 @@ extension _Shelf on _App {
         heading('Bottle details'),
         field(v, 'brand', 'Brand'),
         field(v, 'variant', 'Variant'),
+        if (v['state'] == 'Wish list') ...[
+          field(v, 'market', 'Country or region'),
+          field(v, 'priced', 'Price checked · YYYY-MM-DD'),
+        ],
         options(v, 'unit', 'Unit', ['ml', 'g', 'pieces'], update),
         for (final (k, label) in [
           ('size', 'Full size'),
@@ -282,6 +286,15 @@ extension _Shelf on _App {
             toast(error!);
             return;
           }
+          if (v['priced'] != null) {
+            final stamp = DateTime.tryParse(v['priced']);
+            if (stamp == null ||
+                day(stamp) != v['priced'] ||
+                stamp.isAfter(j.now())) {
+              toast('Check the price date.');
+              return;
+            }
+          }
           v['updated'] = j.today;
           v['created'] ??= j.today;
           final list = data['products'] as List;
@@ -391,6 +404,24 @@ extension _Shelf on _App {
           () => openAsk('How should I compare ${titleOf(r)} with what I own?'),
           secondary: true,
         ),
+        for (final label in [
+          'Does this fit?',
+          'Compare with mine',
+          'Use in a routine',
+        ])
+          tile(
+            label,
+            titleOf(r),
+            Icons.chat_bubble_outline,
+            () => openAsk('$label ${titleOf(r)}'),
+          ),
+        for (int n = 0; n < 7; n++)
+          if (j
+              .scheduled(day(offset(j.now(), n)))
+              .any((s) => s['item'] == r['id']))
+            caption(
+              'Planned · ${day(offset(j.now(), n))} · Stock unchanged until used.',
+            ),
         heading('Your experience'),
         Wrap(
           spacing: 8,
@@ -495,6 +526,11 @@ extension _Shelf on _App {
             'Only printed names and saved aliases are compared. Prices come from your records.',
           ),
         ], tinted: true),
+        button(
+          'Compare with mine',
+          () => openAsk('Compare my products ${titleOf(a)} and ${titleOf(b)}'),
+          secondary: true,
+        ),
         for (final r in bottles)
           panel([
             Text(titleOf(r), style: t.textTheme.titleLarge),

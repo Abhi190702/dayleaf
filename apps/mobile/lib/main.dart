@@ -17,6 +17,10 @@ import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:jose/jose.dart';
 import 'vault.dart';
 import 'library.dart';
+import 'week.dart';
+import 'local_tools.dart';
+
+part 'week_ui.dart';
 part 'plan_access.dart';
 part 'setup.dart';
 part 'shelf.dart';
@@ -24,6 +28,7 @@ part 'care.dart';
 part 'review.dart';
 part 'settings.dart';
 part 'ask.dart';
+part 'qwen.dart';
 
 const device = MethodChannel('dayleaf/device');
 bool google = false;
@@ -326,6 +331,9 @@ class Dayleaf extends StatefulWidget {
 }
 
 class _App extends State<Dayleaf> with WidgetsBindingObserver {
+  final commitGate = CommitGate();
+  WeekDraft? pendingWeek;
+  String? alarmIssue;
   Vault? vault;
   Journal? j0;
   Journal get j => j0!;
@@ -351,6 +359,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
   bool sending = false;
   String? requestId;
   final using = <String>{};
+  final localAccess = <String>{};
   final cursor = ScrollController();
   Timer? ticker;
   ThemeData get t => Theme.of(nav.currentContext!);
@@ -387,6 +396,16 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && j0 != null && !commitGate.busy) {
+      unawaited(alarms());
+    }
+    if (state == AppLifecycleState.paused &&
+        j0 != null &&
+        route == 'qwen' &&
+        sending) {
+      stop();
+      save();
+    }
     if (state == AppLifecycleState.paused &&
         j0 != null &&
         data['lock'] == true &&
@@ -404,7 +423,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   Future<void> save() async {
     redraw();
-    if (vault == null) return;
+    if (vault == null || commitGate.busy) return;
     try {
       await vault!.save(data);
     } catch (_) {
@@ -449,6 +468,9 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
       await VaultForGuest.erase(v);
     }
     await secure.write(key: 'active', value: who);
+    pendingWeek = null;
+    alarmIssue = null;
+    localAccess.clear();
     uid = who;
     vault = v;
     j0 = Journal(d);
@@ -505,6 +527,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   Future<void> leave({bool erase = false, bool signout = true}) async {
     stop();
+    await localQwen.release().catchError((_) {});
     await device.invokeMethod('reminders', []);
     await secure.delete(key: 'active');
     if (erase) await vault?.erase();
@@ -522,6 +545,8 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     composer.clear();
     temporary = null;
     using.clear();
+    localAccess.clear();
+    pendingWeek = null;
     filter = 'All';
     query = '';
     dept = null;
@@ -530,6 +555,8 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     span = 7;
     locked = false;
     tab = 0;
+    pendingWeek = null;
+    alarmIssue = null;
     uid = 'guest';
     redraw();
   }
@@ -564,10 +591,16 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   void back() => nav.currentState!.pop();
   void switchTo(int index) {
+    if (index != 4 && route == 'qwen' && sending) {
+      stop();
+      save();
+    }
     if (index != 4 && temporary != null) {
       stop();
       temporary = null;
       using.clear();
+      localAccess.clear();
+      pendingWeek = null;
       composer.text = currentThread()?['draft'] ?? '';
     }
     tab = index;
@@ -656,7 +689,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
           : ThemeMode.system,
       builder: (c, child) => Stack(
         children: [
-          child!,
+          AbsorbPointer(absorbing: commitGate.busy, child: child!),
           if (locked)
             Positioned.fill(
               child: Material(

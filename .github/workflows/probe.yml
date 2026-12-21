@@ -1,0 +1,159 @@
+name: Qwen preview installation and transfer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TAG: v1.1.0-rc.1
+  REVISION: ${{ github.sha }}
+  DAYLEAF_CHANNEL: test
+  TARGETS: both
+  DAYLEAF_PACKAGE: app.dayleaf.dayleaf.preview
+jobs:
+  build:
+    outputs:
+      cert: ${{ steps.pack.outputs.cert }}
+      sums: ${{ steps.pack.outputs.sums }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reclaim space on the disposable GitHub Android runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.44.4
+          cache: false
+
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Build and sign one isolated preview
+        id: pack
+        env:
+          DAYLEAF_PREVIEW: 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          export DAYLEAF_KEYSTORE="$RUNNER_TEMP/qa.jks"
+          trap 'rm -f "$DAYLEAF_KEYSTORE"' EXIT
+          export DAYLEAF_KEY_ALIAS=dayleaf-test
+          export DAYLEAF_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export DAYLEAF_KEY_PASSWORD="$DAYLEAF_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$DAYLEAF_KEYSTORE" -alias "$DAYLEAF_KEY_ALIAS" -storepass:env DAYLEAF_STORE_PASSWORD -keypass:env DAYLEAF_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Dayleaf Test Only'
+          export CERTIFICATE="$(keytool -exportcert -alias "$DAYLEAF_KEY_ALIAS" -keystore "$DAYLEAF_KEYSTORE" -storepass:env DAYLEAF_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          flutter build apk --release --split-per-abi
+          git diff --exit-code pubspec.lock
+          cd ../..
+          python scripts/apk_check.py stage --create
+          echo "cert=$CERTIFICATE" >> "$GITHUB_OUTPUT"
+          echo "sums=$(sha256sum stage/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Archive immutable test bytes
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: stage/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [x86_64, arm64-v8a]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CERTIFICATE: ${{ needs.build.outputs.cert }}
+      TRUSTED_SUMS: ${{ needs.build.outputs.sums }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: stage
+      - run: python scripts/apk_check.py stage
+      - name: Verify pinned model independently
+        if: matrix.abi == 'x86_64'
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm' -o "$RUNNER_TEMP/qwen.litertlm"
+          echo '2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8  '"$RUNNER_TEMP/qwen.litertlm" | sha256sum -c -
+      - name: Reclaim space on disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Ruby
+          df -h /
+      - name: Enable KVM on disposable runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4608M
+          disk-size: 5120M
+          script: ANDROID_SERIAL=emulator-5554 MODEL="$RUNNER_TEMP/qwen.litertlm" python -u scripts/release_device.py stage ${{ matrix.abi }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qa-${{ github.run_id }}-${{ matrix.abi }}-${{ github.run_attempt }}
+          path: qa/
+          retention-days: 7
+
+  transfer:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CERTIFICATE: ${{ needs.build.outputs.cert }}
+      TRUSTED_SUMS: ${{ needs.build.outputs.sums }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: stage
+      - run: python scripts/apk_check.py stage
+      - name: Reclaim space on disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Ruby
+          df -h /
+      - name: Enable KVM on disposable runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4608M
+          disk-size: 5120M
+          script: ANDROID_SERIAL=emulator-5554 python -u scripts/android_transfer.py $(find stage -name '*x86_64.apk' -print -quit)

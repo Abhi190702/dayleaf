@@ -29,6 +29,7 @@ android {
         versionName = flutter.versionName
     }
 
+    val preview = System.getenv("DAYLEAF_PREVIEW") == "true"
     val ownerStore = System.getenv("DAYLEAF_KEYSTORE")
     if (!ownerStore.isNullOrBlank()) {
         signingConfigs {
@@ -43,6 +44,10 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".dev" }
         release {
+            if (preview) applicationIdSuffix = ".preview"
+            isMinifyEnabled = System.getenv("DAYLEAF_UNSHRUNK") != "true"
+            isShrinkResources = isMinifyEnabled
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (!ownerStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("owner")
         }
     }
@@ -62,6 +67,10 @@ if (file("src/debug/google-services.json").exists() || file("src/release/google-
     apply(plugin = "com.google.gms.google-services")
 }
 dependencies {
+    // The app manifest directly declares AppAuth's HTTPS redirect activity.
+    implementation("net.openid:appauth:0.11.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    testImplementation("junit:junit:4.13.2")
     implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")

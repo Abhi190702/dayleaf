@@ -310,6 +310,16 @@ extension _Review on _App {
         ),
       ], tinted: true),
       heading(span == 7 ? 'Your week' : 'Your review'),
+      if (span == 7 && dept == null && day(end) == j.today) ...[
+        caption(progressNote(j)),
+        if (report['checkIns'] > 0 || report['skip'] > 0)
+          tile(
+            'Try a lighter morning',
+            'Review one optional change for the next seven days.',
+            Icons.light_mode_outlined,
+            () => weekEditor(),
+          ),
+      ],
       caption(
         report['checkIns'] == 0
             ? 'No comfort check-ins yet. Missing days are unknown.'

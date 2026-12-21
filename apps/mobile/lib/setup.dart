@@ -405,10 +405,10 @@ extension _Setup on _App {
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 10),
               child: Column(
                 children: [
-                  button(last ? 'Use this plan' : 'Continue', () {
+                  button(last ? 'Use this plan' : 'Continue', () async {
                     if (!validProfile(p)) return;
                     if (last) {
-                      if (apply(proposal, j.today)) completeSetup();
+                      if (await apply(proposal, j.today)) completeSetup();
                     } else {
                       move(index + 1);
                     }

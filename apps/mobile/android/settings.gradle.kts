@@ -17,6 +17,11 @@ pluginManagement {
     }
 }
 
+// LiteRT-LM exports Kotlin 2.4 metadata. Use the corresponding D8 and R8.
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath("com.android.tools:r8:9.1.57") }
+}
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.0.1" apply false

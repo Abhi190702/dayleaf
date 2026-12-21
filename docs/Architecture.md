@@ -1,5 +1,13 @@
 # Architecture and privacy
 
+## Qwen3 and seven-day overrides
+
+The local Qwen route uses the `dayleaf/qwen` MethodChannel and LiteRT-LM 0.21.0. ModelDepot stages one pinned model in app-private no-backup storage, checks length and SHA-256 and renames only a verified file. A transfer resumes with an exact byte range and unchanged strong ETag. The model is shared between profiles on the device. A new native conversation is constructed for each request. Only approved short history can be reused. The client ignores stale stream IDs and releases the engine on account exit. Local failure does not trigger a second provider.
+
+LocalIntent selects relevant groups. LocalResult performs bounded read-only queries. The model receives numbered summaries and can select a known tool and fact pair. Unknown keys, references and instructions are rejected. Raw labels, private notes, photos and credentials stay out of that packet. The app displays local results separately. An invalid structured answer gets one repair attempt. A normal chat response has no authority to mutate a record.
+
+Journal still reads schema 1. The optional calendar object maps local ISO dates to stable step IDs and either a replacement occurrence or a removal marker. Dates without overrides follow the current versioned routine. WeekIntent and WeekOp have a separate schema version 2. Review is held in memory, bound to owner and records for 15 minutes. A vault write contains the updated calendar, selected meals and one inverse receipt. The live journal swaps after that transaction. Reminders are reconciled afterwards and on resume. Android can delay them. Undo skips past dates and completed steps. Only logging an actual use changes stock.
+
 ## Phone
 
 Dayleaf is a Flutter Material 3 app. Its state owner selects the active profile, renders the five tabs and opens editors. The guest path creates no cloud account. A Firebase UID selects the signed-in profile. Opening an existing identity preserves its own local data. Guest migration is offered only for a new account after an explicit preview. Switching profiles closes the database and stops inference. The device lock uses Android local authentication. It cannot distinguish two people who share the same Android credential. Guest users share one local space. Do not store sensitive records on a shared guest installation.
