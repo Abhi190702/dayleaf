@@ -7,6 +7,8 @@ Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac
 - First release baseline failed during Java compilation. Flutter 3.44.4 left the debug integration test registrant in place with --no-pub. Regenerate the production registry, then recheck the lockfile. Host CPU inference completed 22 synthetic questions with significant arithmetic, date and language errors. Deterministic safeguards remain necessary.
 - Offline Qwen, a separate preview identity and an explicit Android test workflow are on the feature branch. Release build and Android inference checks are in progress.
 - First planner milestone passed 25 existing Flutter tests and 15 new Dart tests. This covers local constraints, calendar overlays, minute alarms, draft approval, rollback and adversarial text handling. Device-level checks remain separate.
+- Baseline run 50752214959 passed. ARM64 39,704,118 bytes, x86_64 42,690,516, ARMv7 31,243,606, universal 103,820,172. Engineering run 50752342395 built optimized packages but its emulator could not allocate an 8 GiB data partition. Device verification now runs separately against an immutable artifact.
+- A new widget test traverses the planner to durable apply and undo. Schema 1 encrypted roundtrip before and after the change passed. The combined suite has 42 tests.
 - No personal devices or existing AVDs are used in this upgrade.
 
 ## Earlier build

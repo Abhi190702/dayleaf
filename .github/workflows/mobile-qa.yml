@@ -1,0 +1,53 @@
+name: Offline inference on prior immutable CI test artifact
+on:
+  push:
+    branches: [codex/qwen3-offline-release]
+    paths: [.github/workflows/mobile-qa.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DAYLEAF_PACKAGE: app.dayleaf.dayleaf.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: 17418197392
+          github-token: ${{ github.token }}
+          run-id: 50754167765
+          merge-multiple: true
+          path: apk
+      - run: |
+          cd apk
+          test "$(cat revision.txt)" = 9747b4a2aa734e3196e00d7ff2d83a51a86b2397
+          sha256sum -c SHA256SUMS
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dayleaf-1.1.0-2-debug.apk
+      - name: Verify pinned model
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm' -o "$RUNNER_TEMP/qwen.litertlm"
+          echo '2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8  '"$RUNNER_TEMP/qwen.litertlm" | sha256sum -c -
+      - name: Enable KVM on disposable runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4608M
+          disk-size: 5120M
+          script: ANDROID_SERIAL=emulator-5554 MODEL="$RUNNER_TEMP/qwen.litertlm" python -u scripts/android_qwen.py apk/dayleaf-1.1.0-2-debug.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qa-${{ github.run_id }}
+          path: qa/
+          retention-days: 7

@@ -39,3 +39,4 @@ scratch/
 **/__pycache__/
 **/artifact/
 **/signed/
+apps/mobile/android/.kotlin/
