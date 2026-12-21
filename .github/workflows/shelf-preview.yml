@@ -28,6 +28,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Report formatting changes
         run: |
+          dart fix --apply --code=curly_braces_in_flow_control_structures
           dart format lib test tool/check_stores.dart
           git diff --relative -- lib test tool/check_stores.dart
       - name: Check public listings and thumbnail availability
