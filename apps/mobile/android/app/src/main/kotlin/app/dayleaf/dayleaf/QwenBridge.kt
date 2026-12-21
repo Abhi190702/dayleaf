@@ -21,7 +21,8 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
     private var job: Job? = null
     private var idle: Job? = null
     private var selecting = false
-    private var closed = false
+    private val operation = ModelOperation()
+    private val closed get() = operation.closed
     private val abi get() = Build.SUPPORTED_ABIS.first()
     private val supported get() = abi in setOf("arm64-v8a", "x86_64")
     init { channel.setMethodCallHandler(::handle) }
@@ -85,7 +86,7 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
                 start(id, result) {
                     engine.generate(question, facts, history) { text ->
                         withContext(Dispatchers.Main) {
-                            if (id == request && !closed) channel.invokeMethod("delta",mapOf("id" to id,"text" to text))
+                            if (id == request && operation.accepts(id)) channel.invokeMethod("delta",mapOf("id" to id,"text" to text))
                         }
                     }
                 }
@@ -95,6 +96,10 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
     }
 
     private fun start(key: String, result: MethodChannel.Result?, work: suspend () -> Unit) {
+        if (!operation.begin(key)) {
+            result?.error("busy", "Busy", null)
+            return
+        }
         idle?.cancel()
         depot.error = null
         job = scope.launch(start = CoroutineStart.LAZY) {
@@ -110,7 +115,11 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
                 depot.state = "failed"
             } finally {
                 request = null
-                if (failure != null) withContext(NonCancellable + Dispatchers.IO) { mutex.withLock { engine.release() } }
+                if (failure != null) withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) { mutex.withLock { engine.release() } }
+                }
+                if (operation.cancelled) failure = "cancelled"
+                operation.finish(key)
                 job = null
                 if (!closed) {
                     if (failure == null) result?.success(status()) else result?.error(failure, "Qwen stopped",null)
@@ -123,6 +132,7 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
 
     private fun cancel() {
         request = null
+        operation.cancel()
         job?.cancel()
         engine.interrupt()
     }
@@ -132,7 +142,7 @@ internal class QwenBridge(private val app: Context, messenger: BinaryMessenger, 
         scope.launch(Dispatchers.IO) { mutex.withLock { engine.release() } }
     }
     fun close() {
-        closed = true
+        operation.close()
         channel.setMethodCallHandler(null)
         cancel()
         idle?.cancel()

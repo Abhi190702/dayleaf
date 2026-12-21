@@ -1,4 +1,4 @@
-name: Offline inference on prior immutable CI test artifact
+name: Offline Android inference and exact completion counts
 on:
   push:
     branches: [codex/qwen3-offline-release]

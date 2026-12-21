@@ -16,6 +16,8 @@ The prompt about A listing nicotinamide and B having an unreadable label yielded
 
 The pre-change checkout passed `flutter analyze`, 25 Flutter tests, 7 gateway tests and the SQLite migration. The first Android release baseline failed due to stale development plugin registration after using --no-pub. The corrected workflow refreshes the release registry and checks the lockfile. On Windows `gradlew.bat :app:testDebugUnitTest` passed three tests after a transient Maven hostname failure. Direct lint with a debug registrant failed. The Android engineering workflow now invokes release lint after generating the production plugin list.
 
+A separate run of `python scripts/qwen_contract.py PATH_TO_MODEL` sent a real Dart-generated synthetic skin plan packet to the same pinned CPU engine. The app accepted the first selection through its strict decoder. It highlighted the draft with zero conflicts and seven days of changes. No plan was saved. The Windows CPU runtime created a 973,562,840 byte XNNPACK cache alongside the model. Reserve extra space for platform-specific runtime files.
+
 ## Comparable sizes
 
 [Baseline](https://github.com/Abhi190702/dayleaf/actions/runs/50752214959) at `3e925289a2015c0db589e6ac16e7af97fcf52303` and [Qwen sizing](https://github.com/Abhi190702/dayleaf/actions/runs/50754161188) at `d232fe297b86cf1bc395097ffed7510219325158` ran on Ubuntu 24.04 with JDK 21, Flutter 3.44.4, release mode, temporary RSA-3072 signing and ABI splits. These are engineering measurements. The final release manifest records its own measurements.

@@ -51,6 +51,10 @@ def locate(label, tap=True, scroll=False):
                        for line in text.splitlines()):
                 continue
             x, y, r, b = map(int, re.findall(r"\d+", bounds))
+            # The active period is a merged read-only progress panel whose bounds
+            # overlap the checklist. Tap only a different period's selector.
+            if label in {"Morning","Midday","Evening"} and re.search(r"\d+ / \d+", text):
+                tap = False
             if tap:
                 shell("input", "tap", str((r+x)//2), str((b+y)//2))
                 time.sleep(1)
@@ -95,6 +99,7 @@ def run():
     locate("Use this plan", scroll=True)
     locate("Today", False)
     locate("Morning", scroll=True)
+    locate("0 / 3", False)
     locate("Gentle cleanse")
     locate("1 / 3", False)
     time.sleep(3)
