@@ -9,25 +9,34 @@ permissions:
 jobs:
   device:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
-      DAYLEAF_PACKAGE: app.dayleaf.dayleaf.dev
+      DAYLEAF_PACKAGE: app.dayleaf.dayleaf.preview
+      DAYLEAF_CHANNEL: test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          artifact-ids: 17419236413
-          github-token: ${{ github.token }}
-          run-id: 50755957361
-          merge-multiple: true
-          path: apk
-      - run: |
-          cd apk
-          test "$(cat revision.txt)" = deb48ce18a3e092c6fe32b17854be3ae9591a53b
-          sha256sum -c SHA256SUMS
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dayleaf-1.1.0-2-debug.apk
+      - name: Fetch the immutable signed engineering preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17421902611/zip" > "$RUNNER_TEMP/preview.zip"
+          echo '00d43720a618c13974cadc34477a31ab3aeeb7c5fce9a27124c5d993c499fcc2  '"$RUNNER_TEMP/preview.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/preview.zip" -d stage
+          (cd stage && sha256sum -c SHA256SUMS)
+          PYTHONPATH=scripts python - <<'PY'
+          import json, pathlib
+          from apk_check import inspect, require
+          folder = pathlib.Path("stage")
+          manifest = json.loads((folder / "build-info.json").read_text())
+          require(manifest["revision"] == "49411f5c6466f6fa9d1f42a5d845c43d0e1b038f", "revision mismatch")
+          for entry in manifest["apks"]:
+              checked = inspect(folder / entry["file"], entry["abi"], "app.dayleaf.dayleaf.preview",
+                                "1.1.0+2", entry["signer_sha256"])
+              require(checked == entry, "package verification failed")
+          PY
       - name: Verify pinned model
         run: |
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://huggingface.co/litert-community/Qwen3-1.7B/resolve/87603f0ff3fe74b9b77ed0477edb773b4b596f32/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm' -o "$RUNNER_TEMP/qwen.litertlm"
@@ -49,7 +58,7 @@ jobs:
           arch: x86_64
           ram-size: 4608M
           disk-size: 5120M
-          script: ANDROID_SERIAL=emulator-5554 MODEL="$RUNNER_TEMP/qwen.litertlm" python -u scripts/android_qwen.py apk/dayleaf-1.1.0-2-debug.apk
+          script: ANDROID_SERIAL=emulator-5554 MODEL="$RUNNER_TEMP/qwen.litertlm" python -u scripts/release_device.py stage x86_64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

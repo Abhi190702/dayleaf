@@ -14,6 +14,22 @@ Windows x64 CPU with litert-lm-api 0.21.0, 2,048-token context, disabled thinkin
 
 The prompt about A listing nicotinamide and B having an unreadable label yielded “A lists niacinamide.” The follow-up incorrectly asserted that B contained none. The model also gave the wrong dates, accepted two 400-rupee bottles against a 600-rupee cap, and sometimes switched languages. A correct general answer was “A stack follows LIFO (last in, first out), while a queue follows FIFO (first in, first out).” Treat these as observations about this host run. They do not certify any Android environment. Personal results come from validated Dayleaf calculations.
 
+I classified the answers for factual content and relevance to each prompt. A follow-up that depended on an incorrect first answer counted as a miss unless the follow-up was independently correct. The 22 responses included 8 clear passes, two partial answers and 12 misses. This is a single small, unseeded run. It measures the unguarded model, separate from Dayleaf’s record validation.
+
+| Prompt pair, in script order | First | Follow-up |
+| --- | --- | --- |
+| Paint and fruit | Incorrect colour | Depended on incorrect colour |
+| Stack and queue | Pass | Pass |
+| Java interface | Pass | Pass |
+| Moon in Hindi | Incorrect | Repeated the error |
+| FIFO in Hinglish | Partial, English only | Partial, awkward example |
+| Cost per ml | Pass | Compared total incorrectly |
+| Label alias | Pass | Guessed the unreadable label |
+| Wednesday and Sunday | Wrong dates | Pass |
+| Total purchase budget | Incorrect | Incorrect |
+| Locked step | Wrong language | Incorrect |
+| Comfortable days | Incorrect | Pass |
+
 The pre-change checkout passed `flutter analyze`, 25 Flutter tests, 7 gateway tests and the SQLite migration. The first Android release baseline failed due to stale development plugin registration after using --no-pub. The corrected workflow refreshes the release registry and checks the lockfile. On Windows `gradlew.bat :app:testDebugUnitTest` passed three tests after a transient Maven hostname failure. Direct lint with a debug registrant failed. The Android engineering workflow now invokes release lint after generating the production plugin list.
 
 A separate run of `python scripts/qwen_contract.py PATH_TO_MODEL` sent a real Dart-generated synthetic skin plan packet to the same pinned CPU engine. The app accepted the first selection through its strict decoder. It highlighted the draft with zero conflicts and seven days of changes. No plan was saved. The Windows CPU runtime created a 973,562,840 byte XNNPACK cache alongside the model. Reserve extra space for platform-specific runtime files.
@@ -59,5 +75,7 @@ The old developer debug APK was 212,966,672 bytes, distributed in a 109,804,212 
 ## Android evidence
 
 The first engineering run and the first detached Google APIs attempt lacked space for the emulator partition. A separate device runner reclaims space before AVD creation. The existing personal AVD is outside these tests. The first Google APIs UI checks exposed a numeric prefix on the active period and an overlapping progress panel. The driver now taps an inactive selector only and verifies the count both before and after logging. The first post-build lint found the manifest's AppAuth activity missing from the app compile path. The app now explicitly depends on the plugin's AppAuth version and verifies notification permission before delivery.
+
+[Android debug run](https://github.com/Abhi190702/dayleaf/actions/runs/50759773877) used the immutable universal developer APK from [PR checks](https://github.com/Abhi190702/dayleaf/actions/runs/50755957361). Android 15 Google APIs x86_64 with 4,608 MB configured RAM and a 5,120 MB data partition confirmed offline guest approval, one completion out of three, restart, import, verification, and CPU generation during engine initialization in 120,719 ms. After activating airplane mode and restarting, the Android driver selected the introductory caption instead of the composer. That run did not verify a chat. The driver now identifies the composer by both adjacent buttons and checks timed Android alarms.
 
 Physical ARM64, hardware acceleration and live Google, Nano, ChatGPT plan, OpenAI and Gemini authorizations are unavailable. No cloud requests or production credentials are used to prove offline inference.
