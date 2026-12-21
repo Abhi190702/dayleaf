@@ -80,7 +80,7 @@ def pick_file():
     raise RuntimeError("Model not found in the Android document picker")
 
 
-def submit(question):
+def compose(question):
     # Flutter's empty EditText can have no accessibility hint. The intro
     # copy also starts with "Ask anything". Target the row between its icons.
     d.locate("Scan printed text", False)
@@ -97,6 +97,10 @@ def submit(question):
     if "mInputShown=true" in d.shell("dumpsys","input_method"):
         d.shell("input","keyevent","4")
         time.sleep(1)
+
+
+def submit(question):
+    compose(question)
     d.locate("Send", exact=True)
 
 
