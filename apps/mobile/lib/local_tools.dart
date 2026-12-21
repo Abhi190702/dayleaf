@@ -125,17 +125,31 @@ bool newChoice(String text) => RegExp(
 ).hasMatch(text);
 
 String? careRole(String q) {
-  final v=q.replaceAll('moisturizer','moisturiser');
-  final explicit=roles.where((r)=>r!='Other' && v.contains(norm(r))).firstOrNull;
-  if(explicit!=null)return explicit;
-  if(v.contains('सीरम'))return 'Serum';
-  if(v.contains('body') && RegExp('dry|rough|rukh|सूख').hasMatch(v))return 'Lotion';
-  if(RegExp('frizz|fizzy hair|dry hair|dry lengths|rukhe baal|रूखे बाल').hasMatch(v))return 'Conditioner';
-  if(RegExp('dry skin|dry face|rukhi twacha|रूखी त्वचा').hasMatch(v))return 'Moisturiser';
+  final v = q.replaceAll('moisturizer', 'moisturiser');
+  final explicit = roles
+      .where((r) => r != 'Other' && v.contains(norm(r)))
+      .firstOrNull;
+  if (explicit != null) return explicit;
+  if (v.contains('सीरम')) return 'Serum';
+  if (v.contains('body') && RegExp('dry|rough|rukh|सूख').hasMatch(v)) {
+    return 'Lotion';
+  }
+  if (RegExp(
+    'frizz|fizzy hair|dry hair|dry lengths|rukhe baal|रूखे बाल',
+  ).hasMatch(v)) {
+    return 'Conditioner';
+  }
+  if (RegExp('dry skin|dry face|rukhi twacha|रूखी त्वचा').hasMatch(v)) {
+    return 'Moisturiser';
+  }
   return null;
 }
 
-bool browseRequest(String q)=>RegExp(r'best|suggest|recommend|which product|buy|under ₹|kharid').hasMatch(q) && careRole(q)!=null;
+bool browseRequest(String q) =>
+    RegExp(
+      r'best|suggest|recommend|which product|buy|under ₹|kharid',
+    ).hasMatch(q) &&
+    careRole(q) != null;
 
 class LocalIntent {
   List<String> previouslyNamed = [];
@@ -170,7 +184,8 @@ class LocalIntent {
       r'live price|today.s price|latest (news|price)|current price|live news|weather today|आज की कीमत',
     );
     if (!sensitive && !live) {
-      if (browseRequest(v) || stockQuestion(v) ||
+      if (browseRequest(v) ||
+          stockQuestion(v) ||
           newChoice(v) ||
           RegExp(
             r'worked for me|working for me|helping me|benefits? of my',
@@ -542,17 +557,24 @@ class LocalResult {
       final named = j.products
           .where((p) => titleOf(p).length > 2 && q.contains(norm(titleOf(p))))
           .firstOrNull;
-      final role=named?['role']??careRole(q);
-      if(!i.planning && (browseRequest(q)||RegExp('buy|shop|wish list|where can i get|purchase').hasMatch(q))&&
-        !RegExp('owned only|no new|no purchase|only what i own|do not buy|use mine|what i own').hasMatch(q)){
+      final role = named?['role'] ?? careRole(q);
+      if (!i.planning &&
+          (browseRequest(q) ||
+              RegExp(
+                'buy|shop|wish list|where can i get|purchase',
+              ).hasMatch(q)) &&
+          !RegExp(
+            'owned only|no new|no purchase|only what i own|do not buy|use mine|what i own',
+          ).hasMatch(q)) {
         r.marketRole = i.ingredient ?? role ?? '';
       }
-      if(browseRequest(q)&& !i.planning){
-        if(role=='Conditioner'&&RegExp('frizz|dry hair|fizzy').hasMatch(q)){
+      if (browseRequest(q) && !i.planning) {
+        if (role == 'Conditioner' &&
+            RegExp('frizz|dry hair|fizzy').hasMatch(q)) {
           r.sources.add(15);
           r.lines.add(library[15].$2);
         }
-        if(role=='Moisturiser'&&q.contains('dry')){
+        if (role == 'Moisturiser' && q.contains('dry')) {
           r.sources.add(1);
           r.lines.add(library[1].$2);
         }

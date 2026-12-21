@@ -233,20 +233,46 @@ void main() {
       expect(j.careFocus, isEmpty);
     },
   );
-  test('Dry hair and dry skin use different roles and enforce the spending limit',(){
-    final j=sample();
-    j.p['budget']='600';
-    j.data['products'].addAll([
-      {...j.products.first,'id':'hair','name':'Silk','role':'Conditioner','cost':'375'},
-      {...j.products.first,'id':'skin','name':'Spring','role':'Moisturiser','cost':'400'},
-    ]);
-    LocalResult answer(String q)=>LocalResult.read(LocalIntent.detect(q,[]),j,'guest');
-    final hair=answer('Best product for dry frizzy hair under ₹450');
-    expect(hair.cited,['hair']);expect(hair.priceLimit,'450');expect(hair.marketRole,'Conditioner');
-    expect(answer('Recommend something for dry skin under ₹350').cited,isEmpty);
-    expect(answer('Suggest a product for dry skin under ₹450').cited,['skin']);
-    expect(answer('Suggest a product for dry skin, owned only').marketRole,isNull);
-  });
+  test(
+    'Dry hair and dry skin use different roles and enforce the spending limit',
+    () {
+      final j = sample();
+      j.p['budget'] = '600';
+      j.data['products'].addAll([
+        {
+          ...j.products.first,
+          'id': 'hair',
+          'name': 'Silk',
+          'role': 'Conditioner',
+          'cost': '375',
+        },
+        {
+          ...j.products.first,
+          'id': 'skin',
+          'name': 'Spring',
+          'role': 'Moisturiser',
+          'cost': '400',
+        },
+      ]);
+      LocalResult answer(String q) =>
+          LocalResult.read(LocalIntent.detect(q, []), j, 'guest');
+      final hair = answer('Best product for dry frizzy hair under ₹450');
+      expect(hair.cited, ['hair']);
+      expect(hair.priceLimit, '450');
+      expect(hair.marketRole, 'Conditioner');
+      expect(
+        answer('Recommend something for dry skin under ₹350').cited,
+        isEmpty,
+      );
+      expect(answer('Suggest a product for dry skin under ₹450').cited, [
+        'skin',
+      ]);
+      expect(
+        answer('Suggest a product for dry skin, owned only').marketRole,
+        isNull,
+      );
+    },
+  );
   testWidgets(
     'Open offline directory, select exact azelaic cream, verify editable form',
     (tester) async {
@@ -276,6 +302,14 @@ void main() {
       await choose('Add to Shelf');
       expect(find.text('Azicalm 10% Azelaic Acid Cream'), findsOneWidget);
       expect(j.products.length, 1);
+      await choose('Save product');
+      expect(j.products.length, 2);
+      final saved = j.products.last;
+      expect(saved['brand'], 'Conscious Chemist');
+      expect(saved['reviewed'], isFalse);
+      expect(saved['cleared'], isFalse);
+      expect(saved['state'], 'Owned');
+      expect(j.events, isEmpty);
       await tester.pumpWidget(const SizedBox());
     },
   );
