@@ -171,9 +171,10 @@ Widget tile(
   String sub,
   IconData icon,
   VoidCallback tap, {
-  Widget? trailing, Widget? leading,
+  Widget? trailing,
+  Widget? leading,
 }) => ListTile(
-  leading: leading??Icon(icon),
+  leading: leading ?? Icon(icon),
   title: Text(name),
   subtitle: sub.isEmpty ? null : Text(sub),
   trailing: trailing ?? const Icon(Icons.chevron_right_rounded),

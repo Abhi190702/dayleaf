@@ -418,7 +418,7 @@ extension _Ask on _App {
         'why': result.why.toSet().toList(),
         'cited': result.cited,
         'editor': result.problem != null,
-        if(result.marketRole!=null)'marketRole':result.marketRole,
+        if (result.marketRole != null) 'marketRole': result.marketRole,
         'interrupted': false,
         'route': intent.groups.isEmpty
             ? 'Offline reference'
@@ -700,7 +700,17 @@ extension _Ask on _App {
                     if (m['route'] != null) caption(m['route']),
                     if (m['text'] != '')
                       SelectableText(m['text'], style: t.textTheme.bodyLarge),
-                    if(m['marketRole'] is String)button('Compare Indian listings',()=>discover(initial:m['marketRole']=='Other'?'':m['marketRole'],category:m['marketRole']),secondary:true),
+                    if (m['marketRole'] is String)
+                      button(
+                        'Compare Indian listings',
+                        () => discover(
+                          initial: m['marketRole'] == 'Other'
+                              ? ''
+                              : m['marketRole'],
+                          category: m['marketRole'],
+                        ),
+                        secondary: true,
+                      ),
                     if (m['highlight'] != null)
                       caption('Qwen highlighted · ${m["highlight"]}'),
                     if ((m['why'] as List? ?? []).isNotEmpty ||

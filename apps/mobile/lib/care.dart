@@ -296,7 +296,12 @@ extension _Care on _App {
         icons[d] ?? Icons.interests_outlined,
         () => department(d),
       ),
-    tile('Goals & progress',p['goals']??'Set your priorities and see the next step',Icons.track_changes,focusPage),
+    tile(
+      'Goals & progress',
+      p['goals'] ?? 'Set your priorities and see the next step',
+      Icons.track_changes,
+      focusPage,
+    ),
     button('Choose care areas', editProfile, secondary: true),
     if (j.enabled.isNotEmpty) ...[
       heading('Your routines'),
@@ -622,9 +627,20 @@ extension _Care on _App {
               },
             ),
       ],
-      if(selected==j.today)...[
-        for(final r in j.products.where(j.refillDue).take(3))tile('Review · ${titleOf(r)}',j.bottleStatus(r),Icons.inventory_2_outlined,()=>productDetail(r)),
-        tile('Goals & progress',p['goals']??'Check this week and plan your next step',Icons.track_changes,focusPage),
+      if (selected == j.today) ...[
+        for (final r in j.products.where(j.refillDue).take(3))
+          tile(
+            'Review · ${titleOf(r)}',
+            j.bottleStatus(r),
+            Icons.inventory_2_outlined,
+            () => productDetail(r),
+          ),
+        tile(
+          'Goals & progress',
+          p['goals'] ?? 'Check this week and plan your next step',
+          Icons.track_changes,
+          focusPage,
+        ),
       ],
       if (j.enabled.isNotEmpty && selected.compareTo(j.today) <= 0) ...[
         heading('Quick check-in'),

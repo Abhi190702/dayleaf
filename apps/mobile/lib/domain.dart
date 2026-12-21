@@ -152,12 +152,12 @@ Set<String> reminderTimes(Journal j) {
     }
   }
 
-  final refills=<String>{};
-  if(alerts.contains('Refill & expiry')){
-    for(final item in j.products){
-      if(!j.enabled.contains(roleDept(item['role'])))continue;
-      final date=j.forecast(item)?.reorder;
-      if(date!=null)refills.add(date);
+  final refills = <String>{};
+  if (alerts.contains('Refill & expiry')) {
+    for (final item in j.products) {
+      if (!j.enabled.contains(roleDept(item['role']))) continue;
+      final date = j.forecast(item)?.reorder;
+      if (date != null) refills.add(date);
     }
   }
   for (var i = 0; i < 28; i++) {
@@ -192,15 +192,17 @@ Set<String> reminderTimes(Journal j) {
         if (j.data['meals']['$date ${slot.key}'] != null) add(d, slot.value);
       }
     }
-    if (refills.contains(date) || alerts.contains('Refill & expiry') &&
-        j.products.any(
-          (r) =>
-              r['state'] == 'Owned' &&
-              j.enabled.contains(roleDept(r['role'])) &&
-              ((i % 7 == 0 && (j.left(r) ?? 1e10) <= (number(r['low']) ?? 0)) ||
-                  limit(r) == day(offset(d, 7)) ||
-                  limit(r) == date),
-        )) {
+    if (refills.contains(date) ||
+        alerts.contains('Refill & expiry') &&
+            j.products.any(
+              (r) =>
+                  r['state'] == 'Owned' &&
+                  j.enabled.contains(roleDept(r['role'])) &&
+                  ((i % 7 == 0 &&
+                          (j.left(r) ?? 1e10) <= (number(r['low']) ?? 0)) ||
+                      limit(r) == day(offset(d, 7)) ||
+                      limit(r) == date),
+            )) {
       add(d, 18);
     }
   }
@@ -241,11 +243,21 @@ class Journal {
   }
 
   String? blocked(RowData r, String date, {bool suggest = true}) {
-    if(products.any((other)=>other['id']!=r['id'] &&
-       (other['careHold']==true||other['state']=='Avoid'||other['reaction']!=null||other['hold']!=null) &&
-       ((r['definition']!=null && r['definition']==other['definition']) ||
-         norm(titleOf(r))==norm(titleOf(other))))) return 'Check a previous reaction or avoidance on this product';
-    if (r['hold'] != null||r['careHold']==true) return 'Held after discomfort · review first';
+    if (products.any(
+      (other) =>
+          other['id'] != r['id'] &&
+          (other['careHold'] == true ||
+              other['state'] == 'Avoid' ||
+              other['reaction'] != null ||
+              other['hold'] != null) &&
+          ((r['definition'] != null &&
+                  r['definition'] == other['definition']) ||
+              norm(titleOf(r)) == norm(titleOf(other))),
+    )) {
+      return 'Check a previous reaction or avoidance on this product';
+    }
+    if (r['hold'] != null || r['careHold'] == true)
+      return 'Held after discomfort · review first';
     if (r['reaction'] != null) return 'Reaction recorded · keep paused';
     if (r['state'] != 'Owned') return r['state'] ?? 'Unavailable';
     if (r['incomplete'] == true || r['differentFormula'] == true) {
@@ -322,7 +334,7 @@ class Journal {
     // Safety precedes preferences, feedback, routine continuity and opened stock.
     int priority(RowData r) =>
         priorityFor(r) +
-        min(2,goalFit(r).length)*6 +
+        min(2, goalFit(r).length) * 6 +
         (linked.contains(r['id']) ? 4 : 0) +
         (r['feedback'] == 'Keep' ? 2 : 0) +
         (r['opened'] != null ? 1 : 0);

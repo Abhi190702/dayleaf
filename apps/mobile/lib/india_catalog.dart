@@ -59,11 +59,13 @@ String topicFor(String input) {
 
 String roleForListing(String title) {
   final v = searchable(title);
-  if (RegExp(r'\b(set|kit|combo|duo|bundle|trio)\b').hasMatch(v))
+  if (RegExp(r'\b(set|kit|combo|duo|bundle|trio)\b').hasMatch(v)) {
     return 'Other';
+  }
   if (v.contains('body wash') || v.contains('shower gel')) return 'Body wash';
-  if (v.contains('body') && RegExp('lotion|cream|butter|moistur').hasMatch(v))
+  if (v.contains('body') && RegExp('lotion|cream|butter|moistur').hasMatch(v)) {
     return 'Lotion';
+  }
   if (v.contains('shampoo')) return 'Shampoo';
   if (v.contains('leave in')) return 'Styling';
   if (v.contains('conditioner')) return 'Conditioner';
@@ -71,8 +73,9 @@ String roleForListing(String title) {
   if (v.contains('sunscreen')) return 'Sunscreen';
   if (v.contains('face wash') || v.contains('cleanser')) return 'Cleanser';
   if (v.contains('serum')) return 'Serum';
-  if (v.contains('moisturizer') || v.contains('hydrating face cream'))
+  if (v.contains('moisturizer') || v.contains('hydrating face cream')) {
     return 'Moisturiser';
+  }
   return 'Other';
 }
 
@@ -87,8 +90,9 @@ Uri? listingLink(dynamic raw) {
       !indiaStores.containsKey(u.host) ||
       u.pathSegments.length != 2 ||
       u.pathSegments.first != 'products' ||
-      !validHandle(u.pathSegments.last))
+      !validHandle(u.pathSegments.last)) {
     return null;
+  }
   final v = u.queryParameters['variant'];
   return Uri.https(
     u.host,
@@ -266,8 +270,9 @@ Uri? photoUri(dynamic value, String host) {
       !RegExp(
         r'^/(s/files/|cdn/shop/)[\w./%-]+\.(jpg|png|webp|jpeg|avif)$',
         caseSensitive: false,
-      ).hasMatch(u.path))
+      ).hasMatch(u.path)) {
     return null;
+  }
   final v = u.queryParameters['v'];
   return Uri.https(u.host, u.path, {
     'width': '320',
@@ -285,8 +290,9 @@ List<Listing> parseListing(
   if (!indiaStores.containsKey(host) ||
       !validHandle(handle) ||
       raw['handle'] != handle ||
-      raw['variants'] is! List)
+      raw['variants'] is! List) {
     return [];
+  }
   final name = raw['title'];
   if (name is! String || name.trim().isEmpty || name.length > 220) return [];
   final out = <Listing>[];
@@ -294,8 +300,9 @@ List<Listing> parseListing(
     final id = v['id'].toString(), price = v['price'], label = v['title'];
     if (!RegExp(r'^\d{1,22}$').hasMatch(id) ||
         label is! String ||
-        label.length > 120)
+        label.length > 120) {
       continue;
+    }
     out.add(
       Listing(
         host,
@@ -354,8 +361,9 @@ class IndiaLookup {
     }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in res) {
-      if (_closed || bytes.length + chunk.length > (image ? 600000 : 1500000))
+      if (_closed || bytes.length + chunk.length > (image ? 600000 : 1500000)) {
         throw const FormatException('Size limit');
+      }
       bytes.add(chunk);
     }
     return bytes.takeBytes();
@@ -371,8 +379,9 @@ class IndiaLookup {
     final u = item.image;
     if (!indiaStores.containsKey(item.host) ||
         u == null ||
-        photoUri(u.toString(), item.host) != u)
+        photoUri(u.toString(), item.host) != u) {
       throw const FormatException('Image');
+    }
     return _read(u, true).timeout(const Duration(seconds: 9));
   }
 
@@ -430,7 +439,7 @@ class IndiaLookup {
             now: DateTime.now(),
           );
         } catch (_) {
-          if(exact!=null) rethrow;
+          if (exact != null) rethrow;
           return <Listing>[];
         }
       }),

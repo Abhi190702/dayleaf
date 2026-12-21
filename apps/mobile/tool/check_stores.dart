@@ -21,7 +21,9 @@ Future<void> main() async {
           '$host · ${variants.length} variants · price in INR ${first.paise != null} · ${image}B thumbnail',
         );
       } catch (e) {
-        stdout.writeln('$host · unavailable (${e is FormatException?e.message:e.runtimeType})');
+        stdout.writeln(
+          '$host · unavailable (${e is FormatException ? e.message : e.runtimeType})',
+        );
       }
     }
   } finally {

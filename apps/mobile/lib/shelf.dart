@@ -40,7 +40,8 @@ extension _Shelf on _App {
     j.blocked(r, j.today) == null
         ? Icons.inventory_2_outlined
         : Icons.info_outline,
-    () => productDetail(r), leading:bottleIcon(r),
+    () => productDetail(r),
+    leading: bottleIcon(r),
   );
   Future<XFile?> photo() async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -80,7 +81,11 @@ extension _Shelf on _App {
     children: [
       if (v['photo'] != null) ...[
         gap,
-        Image.memory(base64Decode(v['photo']), height: 180,errorBuilder:(_,_,_)=>const Icon(Icons.hide_image)),
+        Image.memory(
+          base64Decode(v['photo']),
+          height: 180,
+          errorBuilder: (_, _, _) => const Icon(Icons.hide_image),
+        ),
         TextButton(
           onPressed: () {
             v.remove('photo');
@@ -115,7 +120,8 @@ extension _Shelf on _App {
   }
 
   Future<void> productForm({
-    RowData? original,RowData? listing,
+    RowData? original,
+    RowData? listing,
     String? barcode,
     bool repeat = false,
     bool wishlist = false,
@@ -128,7 +134,8 @@ extension _Shelf on _App {
             'role': ?initialRole,
             'unit': 'ml',
             'barcode': barcode,
-            'slot': 'Morning',...?listing,
+            'slot': 'Morning',
+            ...?listing,
           }
         : copy(original);
     if (repeat) {
@@ -137,9 +144,16 @@ extension _Shelf on _App {
         'opened',
         'expiry',
         'bought',
-        'feedback','experience','outcomeLog','refill',
-        'photo','reviewed','cleared',
-        'reaction','careHold','hold',
+        'feedback',
+        'experience',
+        'outcomeLog',
+        'refill',
+        'photo',
+        'reviewed',
+        'cleared',
+        'reaction',
+        'careHold',
+        'hold',
       ]) {
         v.remove(k);
       }
@@ -156,10 +170,18 @@ extension _Shelf on _App {
           ? 'Add product'
           : 'Edit product',
       (update) => [
-        if(listing!=null) ...[
-          if(v['photo']!=null)Image.memory(base64Decode(v['photo']),height:145,errorBuilder:(_,_,_)=>const SizedBox.shrink()),
-          caption('Confirm this pack, category, price paid and quantity. The listing cannot verify the label or directions.'),
-        ]else caption('Only name and category are required.'),
+        if (listing != null) ...[
+          if (v['photo'] != null)
+            Image.memory(
+              base64Decode(v['photo']),
+              height: 145,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          caption(
+            'Confirm this pack, category, price paid and quantity. The listing cannot verify the label or directions.',
+          ),
+        ] else
+          caption('Only name and category are required.'),
         field(v, 'name', 'Product name'),
         options(v, 'role', 'Category', roles, update),
         options(v, 'state', 'Status', [
@@ -187,14 +209,22 @@ extension _Shelf on _App {
           field(v, 'market', 'Country or region'),
           field(v, 'priced', 'Price checked · YYYY-MM-DD'),
         ],
-        options(v,'benefits','What are you tracking with this bottle?',goalTags,update,multi:true),
+        options(
+          v,
+          'benefits',
+          'What are you tracking with this bottle?',
+          goalTags,
+          update,
+          multi: true,
+        ),
         options(v, 'unit', 'Unit', ['ml', 'g', 'pieces'], update),
         for (final (k, label) in [
           ('size', 'Full size'),
           ('initial', 'Remaining before logged uses'),
           ('dose', 'Amount per use'),
           ('cost', 'Price ($currency)'),
-          ('low', 'Low stock threshold'),('lead','Refill notice · days ahead (default 7)'),
+          ('low', 'Low stock threshold'),
+          ('lead', 'Refill notice · days ahead (default 7)'),
         ])
           field(
             v,
@@ -282,7 +312,9 @@ extension _Shelf on _App {
               error = 'Check the value for $k.';
             }
           }
-          if(v['lead']!=null && !List.generate(28,(i)=>'${i+1}').contains(v['lead']))error='Choose 1 to 28 whole days for refill notice.';
+          if (v['lead'] != null &&
+              !List.generate(28, (i) => '${i + 1}').contains(v['lead']))
+            error = 'Choose 1 to 28 whole days for refill notice.';
           if (v['months'] != null &&
               (int.tryParse(v['months']) ?? 9999) > 240) {
             error = 'Check the opening period.';
@@ -336,7 +368,11 @@ extension _Shelf on _App {
       final issue = j.blocked(r, j.today);
       return [
         if (r['photo'] != null)
-          Image.memory(base64Decode(r['photo']), height: 185,errorBuilder:(_,_,_)=>const Icon(Icons.hide_image)),
+          Image.memory(
+            base64Decode(r['photo']),
+            height: 185,
+            errorBuilder: (_, _, _) => const Icon(Icons.hide_image),
+          ),
         Text('${r["role"]} · ${r["state"]}', style: t.textTheme.titleLarge),
         panel([
           Text(stock(r), style: t.textTheme.titleLarge),
@@ -347,7 +383,9 @@ extension _Shelf on _App {
           if (dose != null && cost != null)
             caption('$currency ${fmt(cost * dose)} per standard use'),
           caption(j.bottleStatus(r)),
-          caption('Estimates assume you log every use. Enable Refill & expiry in reminders for alerts.'),
+          caption(
+            'Estimates assume you log every use. Enable Refill & expiry in reminders for alerts.',
+          ),
         ], tinted: true),
         gap,
         Text(
@@ -460,7 +498,8 @@ extension _Shelf on _App {
                     r['state'] = name;
                   }
                   r['updated'] = j.today;
-                  save();alarms();
+                  save();
+                  alarms();
                 },
               ),
           ],
@@ -747,8 +786,7 @@ extension _Shelf on _App {
               ).contains(norm(query)) &&
               (filter == 'All' ||
                   r['state'] == filter ||
-                  filter == 'Refill' &&
-                      j.refillDue(r)),
+                  filter == 'Refill' && j.refillDue(r)),
         )
         .toList();
     list.sort(
@@ -782,7 +820,11 @@ extension _Shelf on _App {
         ),
       ),
       button('Add product', () => productForm()),
-      button('Find products in India',()=>discover(initial:query),secondary:true),
+      button(
+        'Find products in India',
+        () => discover(initial: query),
+        secondary: true,
+      ),
       if (j.products.isEmpty)
         panel([
           Text('Start with what you own', style: t.textTheme.titleLarge),
