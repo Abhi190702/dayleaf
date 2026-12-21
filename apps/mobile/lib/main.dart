@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,15 +12,14 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'domain.dart';
-import 'package:flutter_appauth/flutter_appauth.dart';
-import 'package:jose/jose.dart';
 import 'vault.dart';
 import 'library.dart';
 import 'week.dart';
 import 'local_tools.dart';
+import 'lookup.dart';
 
 part 'week_ui.dart';
-part 'plan_access.dart';
+part 'personalisation.dart';
 part 'setup.dart';
 part 'shelf.dart';
 part 'care.dart';
@@ -36,6 +34,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await Firebase.initializeApp();
+    await Firebase.app().setAutomaticDataCollectionEnabled(false);
     await GoogleSignIn.instance.initialize();
     google = true;
   } catch (_) {}
@@ -187,26 +186,29 @@ Widget field(
   TextInputType? type,
 }) => Padding(
   padding: const EdgeInsets.only(top: 14),
-  child: TextFormField(
-    key: ValueKey('$key-${identityHashCode(v)}'),
-    initialValue: v[key]?.toString(),
-    keyboardType: type,
-    maxLines: lines,
-    obscureText: secret,
-    autocorrect: !secret,
-    decoration: InputDecoration(
-      labelText: title,
-      hintText: hint,
-      alignLabelWithHint: lines > 1,
+  child: Semantics(
+    identifier: 'field-$key',
+    child: TextFormField(
+      key: ValueKey('$key-${identityHashCode(v)}'),
+      initialValue: v[key]?.toString(),
+      keyboardType: type,
+      maxLines: lines,
+      obscureText: secret,
+      autocorrect: !secret,
+      decoration: InputDecoration(
+        labelText: title,
+        hintText: hint,
+        alignLabelWithHint: lines > 1,
+      ),
+      onChanged: (x) {
+        if (x.trim().isEmpty) {
+          v.remove(key);
+        } else {
+          v[key] = secret ? x : x.trim();
+        }
+        changed?.call();
+      },
     ),
-    onChanged: (x) {
-      if (x.trim().isEmpty) {
-        v.remove(key);
-      } else {
-        v[key] = secret ? x : x.trim();
-      }
-      changed?.call();
-    },
   ),
 );
 Widget options(
@@ -343,22 +345,26 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
   bool loading = true, locked = false, authenticating = false;
   int tab = 0;
   DateTime date = DateTime.now();
-  String query = '',
-      filter = 'All',
-      sort = 'Name',
-      period = '',
-      nano = 'Check availability';
+  String query = '', filter = 'All', sort = 'Name', period = '';
   int span = 7;
   DateTime? endOfReview;
   String? dept, focusProduct;
   final refresh = ValueNotifier(0);
   final composer = TextEditingController();
   final chatScroll = ScrollController();
-  HttpClient? client;
+  final publicSearch = PublicSearch();
+  final declined = <String>{};
+  bool noHistory = false;
+  List<RowData> turns = [];
+  PublicResult? publicResult;
+  int session = 0;
+  Timer? chatExpiry;
+  RowData get controls =>
+      data['assistant'] ??= migrateOwner(fresh(), uid, j.now())['assistant'];
   RowData? temporary;
   bool sending = false;
   String? requestId;
-  final using = <String>{};
+
   final localAccess = <String>{};
   final cursor = ScrollController();
   Timer? ticker;
@@ -387,7 +393,8 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ticker?.cancel();
-    client?.close(force: true);
+    publicSearch.cancel();
+    chatExpiry?.cancel();
     composer.dispose();
     chatScroll.dispose();
     cursor.dispose();
@@ -399,10 +406,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && j0 != null && !commitGate.busy) {
       unawaited(alarms());
     }
-    if (state == AppLifecycleState.paused &&
-        j0 != null &&
-        route == 'qwen' &&
-        sending) {
+    if (state == AppLifecycleState.paused && j0 != null && sending) {
       stop();
       save();
     }
@@ -410,6 +414,10 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
         j0 != null &&
         data['lock'] == true &&
         !authenticating) {
+      resetContext();
+      temporary = null;
+      composer.clear();
+      nav.currentState?.popUntil((r) => r.isFirst);
       locked = true;
       redraw();
     }
@@ -453,7 +461,16 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
   Future<void> openProfile(String who, {RowData? transfer}) async {
     final v = Vault(who);
     final stored = await v.load();
-    final d = stored ?? transfer ?? fresh();
+    if (stored == null && transfer != null) {
+      transfer['assistant']?['owner'] = who;
+      for (final m in rows(transfer['assistant']?['items'])) {
+        m['owner'] = who;
+      }
+      for (final m in rows(transfer['outcomes'])) {
+        m['owner'] = who;
+      }
+    }
+    final d = stored ?? migrateOwner(transfer ?? fresh(), who, DateTime.now());
     if (stored != null && transfer != null) {
       toast('Existing Google profile opened. Guest records remain separate.');
     }
@@ -465,7 +482,11 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
       await v.save(d);
     }
     if (stored == null && transfer != null) {
-      await VaultForGuest.erase(v);
+      final checked = await v.load();
+      if (checked == null || jsonEncode(checked) != jsonEncode(d)) {
+        throw StateError('Transfer validation failed');
+      }
+      if (transfer['assistant'] != null) await VaultForGuest.erase(v);
     }
     await secure.write(key: 'active', value: who);
     pendingWeek = null;
@@ -503,6 +524,20 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
             )
         ? copy(data)
         : null;
+    if (transfer != null) {
+      if (!await confirm(
+        'Move saved memories too?',
+        'Move to the new profile only after verifying the destination. Cancel to copy ordinary records while keeping this local profile and its memories.',
+        yes: 'Move memories',
+      )) {
+        final clean = journalExport(transfer);
+        transfer
+          ..clear()
+          ..addAll(clean);
+      } else {
+        transfer['assistant'] ??= copy(controls);
+      }
+    }
     loading = true;
     redraw();
     try {
@@ -528,13 +563,20 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
   Future<void> leave({bool erase = false, bool signout = true}) async {
     stop();
     await localQwen.release().catchError((_) {});
-    await device.invokeMethod('reminders', []);
+    resetContext();
+    locked = true;
+    redraw();
+    try {
+      await device.invokeMethod('reminders', []);
+    } catch (_) {}
     await secure.delete(key: 'active');
     if (erase) await vault?.erase();
     await vault?.close();
     vault = null;
     if (signout && uid != 'guest' && google) {
-      await FirebaseAuth.instance.signOut();
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
       try {
         await GoogleSignIn.instance.signOut();
       } catch (_) {}
@@ -544,7 +586,7 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
     j0 = null;
     composer.clear();
     temporary = null;
-    using.clear();
+    resetContext();
     localAccess.clear();
     pendingWeek = null;
     filter = 'All';
@@ -591,14 +633,18 @@ class _App extends State<Dayleaf> with WidgetsBindingObserver {
 
   void back() => nav.currentState!.pop();
   void switchTo(int index) {
-    if (index != 4 && route == 'qwen' && sending) {
+    if (index != 4) {
+      publicSearch.cancel();
+      publicResult = null;
+    }
+    if (index != 4 && sending) {
       stop();
       save();
     }
     if (index != 4 && temporary != null) {
       stop();
       temporary = null;
-      using.clear();
+      resetContext();
       localAccess.clear();
       pendingWeek = null;
       composer.text = currentThread()?['draft'] ?? '';
@@ -756,6 +802,6 @@ class VaultForGuest {
   static Future<void> erase(Vault current) async {
     await current.db.delete('profiles', where: 'owner=?', whereArgs: ['guest']);
     await secure.delete(key: 'key.guest');
-    await PlanAccess('guest').forget();
+    await secure.delete(key: 'plan.guest');
   }
 }

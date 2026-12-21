@@ -80,21 +80,25 @@ extension _Settings on _App {
       if (importing) {
         final file = await FilePicker.pickFile();
         if (file == null) return;
-        final decoded = await restore(await file.readAsBytes(), pw);
+        final decoded = migrateOwner(
+          await restore(await file.readAsBytes(), pw),
+          uid,
+          j.now(),
+        );
         final restored = Journal(decoded);
         if (await confirm(
           'Replace this profile?',
-          '${restored.products.length} products, ${restored.plans.length} plans and ${restored.logs.length} entries. Existing local data will be replaced. Back up first.',
+          '${restored.products.length} products, ${restored.plans.length} plans and ${restored.logs.length} entries. Existing local data, private memory and chats will be replaced. Backups cannot recover memory or chats. Review your journal backup first.',
           yes: 'Restore',
         )) {
-          stop();
+          resetContext();
           decoded['lock'] = data['lock'];
           decoded['remind'] = false;
           await vault!.save(decoded);
           j.data = decoded;
           temporary = null;
           composer.clear();
-          using.clear();
+          resetContext();
           localAccess.clear();
           pendingWeek = null;
           await localQwen.release().catchError((_) {});
@@ -108,6 +112,13 @@ extension _Settings on _App {
           toast('Backup restored.');
         }
       } else {
+        if (!await confirm(
+          'Export journal records?',
+          'Includes profile, products, routines, meals, outcomes and check-ins with their notes. No saved memories, private chats or search terms. Keep the password separate.',
+          yes: 'Continue',
+        )) {
+          return;
+        }
         final media = await confirm(
           'Include private photos?',
           'Cancel to back up without images.',
@@ -137,7 +148,6 @@ extension _Settings on _App {
         GoogleAuthProvider.credential(idToken: user.authentication.idToken),
       );
       if (delete) {
-        await disconnect();
         await current.delete();
         await leave(erase: true);
       } else {
@@ -248,11 +258,11 @@ extension _Settings on _App {
           ),
       heading('Data & privacy'),
       caption(
-        'Uninstalling removes local records. Save a backup first. Anyone using this phone can open an unlocked guest profile.',
+        'Uninstalling removes local records. Memory and chats cannot be backed up. Anyone using this phone can open an unlocked guest profile.',
       ),
       tile(
         'Save encrypted backup',
-        'Profiles, routines, logs, chats and optional photos',
+        'Journal and optional photos · no memory or chats',
         Icons.lock_outline,
         exportData,
       ),
@@ -269,8 +279,14 @@ extension _Settings on _App {
         () => exportData(csv: true),
       ),
       tile(
-        'AI connections',
-        'Consent, access and diagnostics',
+        'Personalisation',
+        'Memory on this phone, record access and lookup',
+        Icons.tune,
+        personalisation,
+      ),
+      tile(
+        'On-device AI',
+        'Qwen3 model and offline guidance',
         Icons.hub_outlined,
         connections,
       ),
@@ -283,10 +299,10 @@ extension _Settings on _App {
       button('Delete local data', () async {
         if (await confirm(
           'Delete this local profile?',
-          'Removes its encrypted records, photos, local AI access and reminders. Account identity, operator usage, provider logs and external backups remain.',
+          'Removes its encrypted records, photos, local AI access and reminders. Account identity, external backups remain.',
           yes: 'Delete',
         )) {
-          await disconnect();
+          if (!await verifyDevice()) return;
           await leave(erase: true);
         }
       }, secondary: true),
@@ -294,7 +310,7 @@ extension _Settings on _App {
         button('Delete Dayleaf account', () async {
           if (await confirm(
             'Delete your Dayleaf identity?',
-            'Removes Firebase sign-in and this local profile. Google and ChatGPT accounts, other devices, provider logs, operator quotas and backup files remain. Verify with Google to continue.',
+            'Removes Firebase sign-in and this local profile. Your Google account, other devices and backups remain. Verify with Google to continue.',
             yes: 'Verify & delete',
           )) {
             await reauthenticate(delete: true);

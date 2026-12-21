@@ -39,7 +39,6 @@ jobs:
           DAYLEAF_KEY_PASSWORD: ${{ secrets.DAYLEAF_KEY_PASSWORD }}
           DAYLEAF_STORE_PASSWORD: ${{ secrets.DAYLEAF_STORE_PASSWORD }}
           ANDROID_FIREBASE_BASE64: ${{ secrets.ANDROID_FIREBASE_BASE64 }}
-          DAYLEAF_URL: ${{ vars.DAYLEAF_URL }}
         run: |
           set -eu
           umask 077
@@ -51,7 +50,7 @@ jobs:
             mkdir -p android/app/src/release
             printf '%s' "$ANDROID_FIREBASE_BASE64" | base64 -d > android/app/src/release/google-services.json
           fi
-          flutter build apk --release --target-platform=android-arm64 --dart-define="DAYLEAF_URL=$DAYLEAF_URL"
+          flutter build apk --release --target-platform=android-arm64
           mkdir -p signed
           cp build/app/outputs/flutter-apk/app-release.apk signed/dayleaf.apk
           cd signed

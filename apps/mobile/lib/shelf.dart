@@ -171,6 +171,15 @@ extension _Shelf on _App {
         heading('Bottle details'),
         field(v, 'brand', 'Brand'),
         field(v, 'variant', 'Variant'),
+        options(v, 'texture', 'Texture you noticed', textures, update),
+        SwitchListTile(
+          value: v['differentFormula'] == true,
+          title: const Text('Label belongs to a different formulation'),
+          onChanged: (b) {
+            v['differentFormula'] = b;
+            update();
+          },
+        ),
         if (v['state'] == 'Wish list') ...[
           field(v, 'market', 'Country or region'),
           field(v, 'priced', 'Price checked · YYYY-MM-DD'),
@@ -423,6 +432,8 @@ extension _Shelf on _App {
               'Planned · ${day(offset(j.now(), n))} · Stock unchanged until used.',
             ),
         heading('Your experience'),
+        outcomeButtons(r),
+        for (final reason in j.reasons(r)) caption(reason),
         Wrap(
           spacing: 8,
           children: [
@@ -519,7 +530,7 @@ extension _Shelf on _App {
             complete
                 ? (common.isEmpty
                       ? 'No shared names found on the reviewed labels.'
-                      : 'Shared names · ${common.join(", ")}')
+                      : 'Shared names · ${common.map((s) => s == 'aqua' ? 'water' : s).join(", ")}')
                 : 'A label is incomplete. Shared ingredients are unknown.',
           ),
           caption(
@@ -540,7 +551,7 @@ extension _Shelf on _App {
               '${r["cost"] == null ? "Price unknown" : "$currency ${r["cost"]}"} · ${fmt(unitPrice(r))} / ${r["unit"]}',
             ),
             if (ingredient != null)
-              Text('$ingredient · ${labelMatch(r, ingredient)}'),
+              Text('$ingredient · ${labelStatus(r, ingredient)}'),
             if (complete)
               caption(
                 'Only here · ${tokens(r["label"]).difference(common).join(", ").isEmpty ? "None" : tokens(r["label"]).difference(common).join(", ")}',
@@ -616,7 +627,7 @@ extension _Shelf on _App {
           )
         else ...[
           caption(
-            'You may already have what you need. Your routine, Keep feedback and opened bottles come first, then lower bottle prices.',
+            'You may already have what you need. Preferences and experience come first after exclusions, then routine, opened stock and saved price.',
           ),
           for (final r in top)
             panel([
@@ -683,7 +694,7 @@ extension _Shelf on _App {
             subtitle: Text(
               {
                 price(r),
-                if (ingredient != null) labelMatch(r, ingredient),
+                if (ingredient != null) labelStatus(r, ingredient),
                 if (invalid)
                   'Check budget'
                 else

@@ -131,7 +131,7 @@ def exercise():
     d.adb("push", str(model), "/sdcard/Download/DayleafQA.litertlm")
     d.shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/DayleafQA.litertlm")
     d.locate("Ask")
-    d.locate("AI connections")
+    d.locate("On-device AI")
     d.locate("Import model file",scroll=True)
     pick_file()
     until(lambda texts: any("Load and test Qwen3" in x for x in texts))

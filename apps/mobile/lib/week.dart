@@ -204,7 +204,7 @@ class WeekIntent {
   }
 
   static bool asksForPlan(String q) => RegExp(
-    r'\b(plan|routine|schedule|remind\w*|simplif\w*|wash days?|before work|din|haft\w*|subah|shift|move)\b|दिन|सप्ताह|सुबह|योजना|रूटीन',
+    r'\b(plan|routine|schedule|remind\w*|simplif\w*|wash days?|before work|banao|din|haft\w*|subah|shift|move)\b|दिन|सप्ताह|सुबह|योजना|रूटीन',
   ).hasMatch(norm(q));
   static bool hypothetical(String q) =>
       RegExp(r'what if|suppose|hypothetical|agar|अगर').hasMatch(norm(q));
@@ -254,12 +254,19 @@ class WeekIntent {
     ).firstMatch(v);
     final skin = RegExp('skin|face|cleanse|त्वचा').hasMatch(v);
     final hair = RegExp('hair|wash|baal|बाल').hasMatch(v);
+    final body = RegExp('body|lotion|शरीर').hasMatch(v);
     final areas =
         previous?.areas ??
         [
           if (skin) 'Skin',
           if (hair) 'Hair',
-          if (!skin && !hair)
+          if (body) 'Body',
+          for (final m in ['Water', 'Sleep', 'Activity', 'Habits'])
+            if (v.contains(m.toLowerCase())) m,
+          if (!skin &&
+              !hair &&
+              !body &&
+              !RegExp('water|sleep|activity|habits').hasMatch(v))
             ...j.enabled.where(
               (s) => ['Skin', 'Hair', 'Body', 'Habits'].contains(s),
             ),
@@ -287,6 +294,10 @@ class WeekIntent {
 
 String binding(Journal j) => jsonEncode([
   j.today,
+  j.now().timeZoneName,
+  j.now().timeZoneOffset.inMinutes,
+  j.data['assistant']?['revision'],
+  for (final f in j.activePreferences) [f.row['id'], f.row['rev']],
   j.p,
   j.plans,
   j.events,
@@ -409,7 +420,8 @@ class WeekDraft {
         ...List<String>.from(j.p['priorities'] ?? []),
         if (wash.isNotEmpty && spec.areas.contains('Hair')) 'Hair',
       ];
-    final view = Journal({...j.data, 'profile': profile}, clock: j.now);
+    final view = Journal({...j.data, 'profile': profile}, clock: j.now)
+      ..suppressPreferences = j.suppressPreferences;
     final stable = <String, String>{};
     for (int i = 0; i < 7; i++) {
       final date = day(offset(anchor, i));

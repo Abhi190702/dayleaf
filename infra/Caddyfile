@@ -1,5 +1,0 @@
-{$DOMAIN} {
-  reverse_proxy gateway:8787 {
-    flush_interval -1
-  }
-}

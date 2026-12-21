@@ -1,6 +1,6 @@
 import 'domain.dart';
 
-// Editorial source checks 2026-12-20 UTC. No clinical review.
+// Editorial source checks 2026-12-21 UTC. No clinical review.
 const library = [
   (
     'Niacinamide',
@@ -39,6 +39,48 @@ const library = [
     'https://www.who.int/news-room/fact-sheets/detail/healthy-diet',
   ),
   (
+    'Retinol',
+    'A form of vitamin A used in skin products. It can irritate skin. Check the exact product instructions and ask a qualified professional about suitability. Retinal is a distinct ingredient.',
+    'Cleveland Clinic',
+    'https://my.clevelandclinic.org/health/treatments/23293-retinol',
+  ),
+  (
+    'Body care and tolerance',
+    'Try a new cosmetic on a small area first. A home test cannot rule out every reaction or identify an allergy. Stop using an irritating product.',
+    'AAD',
+    'https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products',
+  ),
+  (
+    'Water',
+    'Fluid needs vary. Water and some foods contribute to intake. Follow any individual fluid advice. A reminder is not a prescription.',
+    'CDC',
+    'https://www.cdc.gov/healthy-weight-growth/water-healthy-drinks/index.html',
+  ),
+  (
+    'Sleep',
+    'Keep a consistent sleep schedule. A short log can show when you checked in but cannot explain fatigue.',
+    'CDC',
+    'https://www.cdc.gov/sleep/about/index.html',
+  ),
+  (
+    'Activity',
+    'Everyday movement counts. Choose something manageable within your abilities. A checklist cannot assess physical fitness.',
+    'WHO',
+    'https://www.who.int/news-room/fact-sheets/detail/physical-activity',
+  ),
+  (
+    'Habits and custom routines',
+    'In Care, create one step and choose a time window. Log skips separately from completed days. Adjust a reminder before adding more steps.',
+    'Dayleaf guide',
+    'https://github.com/Abhi190702/dayleaf/blob/main/docs/Friends.md',
+  ),
+  (
+    'Ingredient names',
+    'The EU label glossary identifies a name. It cannot establish concentration, local availability, effectiveness or safety. Confirm the exact variant and follow the printed instructions.',
+    'EU 2025/1175 · Annex',
+    'https://eur-lex.europa.eu/eli/dec_impl/2025/1175/oj/eng',
+  ),
+  (
     'Urgent symptoms',
     'Sudden mouth or throat swelling or trouble breathing can be an emergency. Call local emergency services now.',
     'NHS',
@@ -46,7 +88,7 @@ const library = [
   ),
 ];
 bool urgent(String s) => RegExp(
-  r"anaphyla|can.?t breathe|cannot breathe|hard to breathe|trouble breathing|difficulty breathing|shortness of breath|(throat|tongue|lips|mouth).{0,18}(clos|swell|swoll)|(swoll|swell).{0,18}(throat|tongue|lips|mouth)|saans nahi|सांस नहीं",
+  r"anaphyla|can.?t breathe|cannot breathe|hard to breathe|trouble breathing|difficulty breathing|shortness of breath|(throat|tongue|lips|mouth).{0,18}(clos|swell|swoll)|(swoll|swell).{0,18}(throat|tongue|lips|mouth)|(?:saans|sans).{0,18}(?:nahi|dikkat|taklif)|(?:साँस|सांस).{0,18}(?:नहीं|दिक्कत|तकलीफ)|गला.{0,10}सूज|(?:struggling|gasping).{0,12}(?:breathe|air)|breathless|throat feels tight|wheez.{0,25}swol",
   caseSensitive: false,
 ).hasMatch(s);
 const dishes = [
@@ -85,9 +127,14 @@ List<RowData> catalog() => [
     },
 ];
 bool eligible(RowData r, RowData p) {
+  if ((r['ingredients'] ?? '').toString().trim().isEmpty ||
+      r['incomplete'] == true ||
+      p['allergyUncertain'] == true) {
+    return false;
+  }
   final diet = p['diet'];
   if (diet == 'Vegan' && r['diet'] != 'Vegan' ||
-      diet == 'Vegetarian' && r['diet'] == 'Omnivore') {
+      diet == 'Vegetarian' && !['Vegan', 'Vegetarian'].contains(r['diet'])) {
     return false;
   }
   if ((number(r['minutes']) ?? 0) > (number(p['cook']) ?? 999)) return false;
@@ -122,4 +169,62 @@ Map<String, num> groceries(Iterable meals) {
     }
   }
   return result;
+}
+
+const knowledgeVersion = '2026.12.21.1';
+const reviewedDates = {
+  0: '2026-02-06',
+  6: '2022-06-17',
+  9: '2024-05-15',
+  12: '2025-06-16',
+};
+List<int> guideIds(String q) {
+  final text = norm(q);
+  final matches = <int, int>{};
+  const words = {
+    1: ['face wash', 'cleansing', 'cleanser', 'moisturise', 'face washing'],
+    2: ['sunscreen', 'spf', 'sun protection', 'uvb', 'sunburn', 'सनस्क्रीन'],
+    3: [
+      'hair wash',
+      'hair care',
+      'shampoo',
+      'scalp',
+      'conditioner',
+      'hair & scalp',
+      'dry hair',
+      'curly',
+      'frizz',
+      'बाल',
+      'baal',
+    ],
+    4: [
+      'label',
+      'formula',
+      'refill',
+      'texture',
+      'storage',
+      'expiry',
+      'packaging',
+    ],
+    5: ['meal', 'food', 'diet', 'lunch', 'healthy eating', 'खाना'],
+    7: [
+      'patch test',
+      'body care',
+      'body lotion',
+      'skin reaction',
+      'test a product',
+    ],
+    8: ['water', 'hydration', 'पानी', 'paani'],
+    9: ['sleep', 'bedtime', 'नींद'],
+    10: ['activity', 'exercise', 'movement', 'walk'],
+    11: ['habit', 'custom routine', 'custom step', 'आदत'],
+  };
+  for (final e in words.entries) {
+    for (final t in e.value) {
+      if (text.contains(t)) matches[e.key] = (matches[e.key] ?? 0) + t.length;
+    }
+  }
+  final ordered = matches.keys.toList()
+    ..sort((a, b) => matches[b]!.compareTo(matches[a]!));
+  return ordered.take(2).toList();
 }

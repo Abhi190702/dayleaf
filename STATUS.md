@@ -1,3 +1,17 @@
+# Dayleaf 1.2 · Private assistant
+
+Working from 9722fd7790422af17804ae216a03eba6ac5bb650 on codex/private-dayleaf-assistant. The 1.1 preview remains the prior release. No owner signing configuration or Firebase client is available. Test signing and guest mode only.
+
+1. Baseline on Windows passed SQLite migration, lockfile, analysis, 45 Flutter and 7 gateway tests. The previous signed run is archived under v1.1.0-rc.1. New regression tests reproduce stale ingredient matching, a missed fourth serum and export leakage. Run the 22-turn CPU suite separately.
+2. Remove alternate routes. Validate encrypted migration, consent, offline evidence and domain tests. Critical safety, memory isolation, lookup approval, signing and data integrity must pass before release. Target 95% held-out supported and abstention quality. Never count a skipped check as a pass.
+3. Run clean PR checks, signed Android QA, release from merged main only, and verify the downloaded assets.
+
+## Development checks
+
+Removed the alternate generation providers and gateway. The encrypted journal owns preference approval, chat retention and local access. No weight changes. The three failing regressions now pass alongside the original 45 tests. Live public XML and JSON lookups succeeded for four public terms on Windows. First synthetic decision run 965/1000. Corrected the fixture setup for same-role versus unrelated preferences and removed unintended unlocked morning steps in single-lock scenarios. Clarified the destination week for Sunday starts. Second run 1000/1000, including the now inspected holdout. These are scoped logic checks, not language model quality results. Android evidence is pending.
+
+## Historical notes for earlier versions
+
 ## Qwen3 upgrade · 1.1.0+2 test candidate
 
 Working branch `codex/qwen3-offline-release` from main `3e925289a2015c0db589e6ac16e7af97fcf52303`. Existing draft 490735884 remains untouched. No owner signing configuration is available. The only eligible delivery channel is an isolated preview. See [PR 2](https://github.com/Abhi190702/dayleaf/pull/2) for engineering and final test outcomes, [the verification ledger](docs/Qwen.md) for limits, and [private releases](https://github.com/Abhi190702/dayleaf/releases) for the authoritative list of published assets. No physical device connected.

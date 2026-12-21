@@ -37,7 +37,7 @@ def nodes():
     except (ValueError, xml.ParseError):
         return []
     return [
-        ("\n".join(filter(None, (n.get("content-desc"), n.get("text"), n.get("hint")))), n.get("bounds"))
+        ("\n".join(filter(None, (n.get("content-desc"), n.get("text"), n.get("hint"), n.get("resource-id") if n.get("resource-id", "").startswith("field-") else None))), n.get("bounds"))
         for n in root.iter("node") if n.get("package") == package
     ]
 

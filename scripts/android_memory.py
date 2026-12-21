@@ -1,0 +1,94 @@
+"""Use only the release UI, the signed preview and a fresh virtual phone."""
+import time
+import device as d
+import android_qwen as q
+
+
+def back():
+    d.shell("input", "keyevent", "4")
+    time.sleep(1)
+
+
+def type_field(field, value):
+    d.locate("field-" + field, scroll=True)
+    d.shell("input", "text", value)
+    time.sleep(1)
+    if "mInputShown=true" in d.shell("dumpsys", "input_method"):
+        back()
+
+
+def add(name, texture, cost):
+    d.locate("Add product", scroll=True)
+    type_field("name", name)
+    d.locate("Sunscreen", scroll=True)
+    d.locate(texture, scroll=True, exact=True)
+    type_field("cost", cost)
+    type_field("label", "Water")
+    d.locate("I checked the complete label", scroll=True)
+    d.locate("Directions allow this step", scroll=True)
+    d.locate("Save product", scroll=True)
+    d.locate(name, False, scroll=True)
+    print("Reviewed synthetic product", name, texture, cost, flush=True)
+
+
+def verify_choice(name):
+    d.locate("New chat", exact=True)
+    q.submit("Recommend my sunscreen")
+    d.locate("Allow for this chat")
+    q.until(lambda lines: any("First choice · " + name in line for line in lines), timeout=30)
+    q.shot("choice-" + name)
+    print("Verified offline first choice", name, flush=True)
+
+
+def main():
+    d.run()
+    try:
+        d.shell("cmd", "connectivity", "airplane-mode", "enable")
+        d.locate("Shelf")
+        add("Alpha", "Sticky", "110")
+        add("Beta", "Gel", "140")
+        d.locate("Ask", exact=True)
+        d.locate("Memory on this phone")
+        d.locate("Save new memories")
+        d.locate("Enable memory")
+        d.locate("Use saved memories")
+        d.locate("Online lookup", scroll=True)
+        back()
+        q.submit("Remember I dislike sticky sunscreen")
+        d.locate("Save memory", scroll=True)
+        d.locate("New chat", False, exact=True)
+        time.sleep(2)
+        q.restart()
+        if d.shell("settings", "get", "global", "airplane_mode_on").strip() != "1":
+            raise RuntimeError("Offline mode not confirmed")
+        d.locate("Ask")
+        verify_choice("Beta")
+        d.locate("Memory on this phone")
+        d.locate("Forget this", scroll=True, exact=True)
+        d.locate("Forget", exact=True)
+        time.sleep(2)
+        q.restart()
+        d.locate("Ask")
+        verify_choice("Alpha")
+        print("Confirmed scoped memory and deletion across restarts", flush=True)
+        d.shell("cmd", "connectivity", "airplane-mode", "disable")
+        d.shell("svc", "wifi", "enable")
+        d.shell("svc", "data", "enable")
+        d.locate("New chat", exact=True)
+        for action in ["Cancel", "Search once"]:
+            d.locate("Check online once")
+            d.locate("Public terms")
+            d.locate("acne", exact=True)
+            d.locate("wsearch.nlm.nih.gov", False)
+            d.locate(action, scroll=True, exact=True)
+        lines = q.until(lambda lines: any("Checked online · MedlinePlus" in line for line in lines), timeout=36)
+        print("Public lookup via reviewed term", [s for s in lines if "Checked online" in s], flush=True)
+        q.shot("public-lookup")
+    except Exception:
+        print("Last synthetic controls", repr(q.visible())[:1350], flush=True)
+        q.shot("memory-error")
+        raise
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
+import 'terms.dart';
+part 'memory.dart';
 
 typedef RowData = Map<String, dynamic>;
 String id() =>
@@ -69,26 +71,40 @@ RowData fresh() => {
   'preferences': [],
 };
 String norm(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
-String alias(String s) => switch (norm(s)) {
-  'parfum' || 'perfume' => 'fragrance',
-  'nicotinamide' => 'niacinamide',
-  final a => a,
-};
+String alias(String s) => canonical(s);
 Set<String> tokens(dynamic s) => '$s'
     .split(RegExp('[,;\\n]+'))
     .map(alias)
     .where((e) => e.isNotEmpty)
     .toSet();
 String labelMatch(RowData item, String needle) {
-  if (item['reviewed'] != true || tokens(item['label'] ?? '').isEmpty) {
+  if (item['differentFormula'] == true) return 'Different formulation';
+  if (item['reviewed'] != true || item['incomplete'] == true) {
     return 'Unknown label';
   }
-  final names = tokens(item['label']);
-  if (names.contains(alias(needle))) return 'Listed';
-  if (names.any((v) => v.contains(alias(needle)))) return 'Check wording';
+  final names = labelNames(item['label'] ?? '');
+  if (names.isEmpty) return 'Unknown label';
+  final n = alias(needle);
+  if (n.isEmpty) return 'Check wording';
+  if (names.contains(n)) return 'Listed';
+  if (names.any(
+    (v) =>
+        v.contains(n) ||
+        nearName(v, n) ||
+        v.split(' ').any((s) => nearName(s, n)) ||
+        (n == 'fragrance' && RegExp('parfum|perfume').hasMatch(v)),
+  )) {
+    return 'Check wording';
+  }
   return 'Absent from reviewed label';
 }
 
+String labelStatus(RowData item, String s) => switch (labelMatch(item, s)) {
+  'Unknown label' => 'Unknown label · Unknown or incomplete label',
+  'Absent from reviewed label' => 'Not listed on this reviewed label',
+  'Check wording' => 'Unclear wording',
+  final x => x,
+};
 String? pao(RowData r) {
   final d = DateTime.tryParse(r['opened'] ?? '');
   final m = int.tryParse(r['months'] ?? '');
@@ -189,6 +205,7 @@ Set<String> reminderTimes(Journal j) {
 class Journal {
   Journal(this.data, {DateTime Function()? clock})
     : now = clock ?? DateTime.now;
+  bool suppressPreferences = false;
   RowData data;
   final DateTime Function() now;
   RowData get p => data['profile'];
@@ -219,8 +236,12 @@ class Journal {
   }
 
   String? blocked(RowData r, String date, {bool suggest = true}) {
-    if (r['state'] != 'Owned') return r['state'] ?? 'Unavailable';
+    if (r['hold'] != null) return 'Held after discomfort · review first';
     if (r['reaction'] != null) return 'Reaction recorded · keep paused';
+    if (r['state'] != 'Owned') return r['state'] ?? 'Unavailable';
+    if (r['incomplete'] == true || r['differentFormula'] == true) {
+      return 'Check exact label and formulation';
+    }
     if (left(r) == 0) return 'Empty';
     if ((limit(r) ?? '9999').compareTo(date) <= 0) {
       return 'At or past date limit';
@@ -253,6 +274,7 @@ class Journal {
     if (logs.any(
       (l) =>
           l['dept'] == roleDept(r['role'] ?? 'Other') &&
+          (l['item'] == null || l['item'] == r['id']) &&
           l['comfort'] == 'Uncomfortable' &&
           l['date'].compareTo(day(offset(now(), -7))) >= 0,
     )) {
@@ -288,8 +310,9 @@ class Journal {
     final linked = plan(
       date,
     ).where((s) => s['paused'] != true).map((s) => s['item']).toSet();
-    // Keep existing routines simple, then prefer feedback and opened stock.
+    // Safety precedes preferences, feedback, routine continuity and opened stock.
     int priority(RowData r) =>
+        priorityFor(r) +
         (linked.contains(r['id']) ? 4 : 0) +
         (r['feedback'] == 'Keep' ? 2 : 0) +
         (r['opened'] != null ? 1 : 0);
@@ -300,7 +323,10 @@ class Journal {
         number(b['cost']) ?? double.infinity,
       );
       if (price != 0) return price;
-      return titleOf(a).compareTo(titleOf(b));
+      final name = titleOf(a).compareTo(titleOf(b));
+      return name != 0
+          ? name
+          : a['id'].toString().compareTo(b['id'].toString());
     });
     return list;
   }

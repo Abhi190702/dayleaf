@@ -52,10 +52,15 @@ def inspect(apk, abi, package, version, certificate):
     minimum = int(re.search(r"sdkVersion:'(\d+)'", info)[1])
     target = int(re.search(r"targetSdkVersion:'(\d+)'", info)[1])
     require(minimum == 26 and target >= 35, "SDK mismatch")
+    tree = android("aapt", "dump", "xmltree", apk, "AndroidManifest.xml")
+    require("RedirectUriReceiverActivity" not in tree and "fullBackupContent" in tree and
+            "dataExtractionRules" in tree and "allowBackup" in tree, "backup or retired auth component")
+    require(os.getenv("DAYLEAF_UNSHRUNK") != "true", "release shrinking disabled")
     android("zipalign", "-c", "-P", "16", "4", apk)
     signature = android("apksigner", "verify", "--verbose", "--print-certs", apk)
     certs = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", signature)
     require(certs == [certificate] and "Android Debug" not in signature, "unexpected signing certificate")
+    sha1, = re.findall(r"Signer #\d+ certificate SHA-1 digest: ([a-f0-9]{40})", signature)
     groups, natives, unaligned = {}, {}, []
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
@@ -67,6 +72,12 @@ def inspect(apk, abi, package, version, certificate):
             n = entry.filename
             require(not re.search(r'(\.(litertlm|gguf|jks|keystore|p12|pem|env|aab|apk|zip)$|google-services\.json|(^|/)(test|fixtures)/)', n, re.I), "unexpected asset " + n)
             require(entry.file_size < 300_000_000, "oversized file")
+            if n.endswith((".dex", "libapp.so")):
+                payload = archive.read(entry)
+                require(not any(v in payload for v in (
+                    b"Lnet/openid/appauth/", b"/mlkit/genai/prompt/Generation;",
+                    b"api.openai.com", b"generativelanguage.googleapis.com",
+                    b"BEGIN " b"PRIVATE KEY", b"sk-proj-")), "retired integration or key marker")
             if n.endswith(".so"):
                 natives[n] = entry.compress_size
                 if check_elf(archive.read(entry), n) < 16384:
@@ -79,7 +90,7 @@ def inspect(apk, abi, package, version, certificate):
     require(not unaligned, "16 KiB ELF alignment failed " + repr(unaligned))
     print(apk.name, apk.stat().st_size, groups, "ELF below 16KiB", unaligned)
     return dict(file=apk.name, sha256=digest(apk), bytes=apk.stat().st_size,
-                signer_sha256=certificate, package=package, version=version_name, code=code,
+                signer_sha256=certificate, signer_sha1=sha1, package=package, version=version_name, code=code,
                 minSdk=minimum, targetSdk=target, abi=abi, debuggable=False, zipAligned16k=True,
                 incompatible16k=unaligned, groups=groups, native=natives)
 
@@ -116,8 +127,12 @@ def verify(folder, create=False):
                  if os.environ["DAYLEAF_CHANNEL"] == "experimental" else
                  "Qwen offline inference tested on an Android 15 x86_64 emulator. Physical ARM64 verification outstanding.")
         (folder / "INSTALL.md").write_text(notes.replace("@PROOF@", proof))
+        run = os.environ['GITHUB_RUN_ID']
+        report = Path("docs/ReleaseChecks.md").read_text().replace("@REVISION@", revision).replace("@RUN@", run)
+        report += "\n" + "\n".join(f"- {e['file']} · {e['bytes']} bytes · SHA-256 `{e['sha256']}`" for e in results)
+        (folder / "VERIFICATION.md").write_text(report + "\n")
     require(json.loads((folder / "build-info.json").read_text()) == manifest, "manifest mismatch")
-    files = set(names) | {"build-info.json", "INSTALL.md"}
+    files = set(names) | {"build-info.json", "INSTALL.md", "VERIFICATION.md"}
     sums = "".join(f"{digest(folder / f)}  {f}\n" for f in sorted(files))
     if create:
         (folder / "SHA256SUMS").write_text(sums)
