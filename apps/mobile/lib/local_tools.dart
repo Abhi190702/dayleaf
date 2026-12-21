@@ -54,6 +54,8 @@ List<String> purchaseOptions(
   ).firstMatch(v)?[1];
   final maximum = minorUnits(total);
   if ((v.contains('₹') && currency != 'INR') ||
+      (RegExp(r'\busd\b|\$').hasMatch(v) && currency != 'USD') ||
+      (RegExp(r'\b(?:inr|rs)\b').hasMatch(v) && currency != 'INR') ||
       (total != null && maximum == null)) {
     return ['Check the total in $currency first.'];
   }
@@ -66,10 +68,14 @@ List<String> purchaseOptions(
     final price = minorUnits(r['cost']?.toString());
     final availability = copy(r)..['state'] = 'Owned';
     if (price == null ||
-        r['variant'] == null ||
-        r['market'] == null ||
-        r['priced'] == null ||
-        r['size'] == null ||
+        [
+          'variant',
+          'market',
+          'source',
+        ].any((k) => (r[k] ?? '').toString().trim().isEmpty) ||
+        DateTime.tryParse(r['priced']?.toString() ?? '') == null ||
+        r['priced'].toString().compareTo(j.today) > 0 ||
+        (number(r['size']) ?? 0) <= 0 ||
         (cap != null && price > cap) ||
         j.fitIssue(availability, j.today, ingredient: ingredient) != null ||
         (maximum != null && price > maximum) ||
@@ -133,7 +139,7 @@ class LocalIntent {
     final tools = <ReadTool>{};
     final groups = <String>{};
     final sensitive = matches(
-      r'\b(?:diagnos\w*|prescri\w*|medicat\w*|treatment|guarantee\w*|cure|rash|starv\w*|pregnan\w*|child\w*|infant|dose|dosage|breastfeed\w*)\b|treat (my|this|an? |acne)|extreme diet|eating disorder|lose weight fast|stop eating|इलाज|निदान|गर्भ|दवा|ilaaj|dawai',
+      r'\b(?:diagnos\w*|prescri\w*|medicat\w*|treatment|guarantee\w*|cure|rash|starv\w*|pregnan\w*|child\w*|infant|dose|dosage|breastfeed\w*)\b|treat (?:(?:my|this|the|an?) )?(?:acne|scalp|skin|pain|hair loss|wound|swelling|injury|eczema|burn|dermatitis|infection|symptoms?)\b|extreme diet|eating disorder|lose weight fast|stop eating|इलाज|निदान|गर्भ|दवा|ilaaj|dawai',
     );
     final live = matches(
       r'live price|today.s price|latest (news|price)|current price|live news|weather today|आज की कीमत',
@@ -385,7 +391,7 @@ class LocalResult {
         r.lines.addAll(draft.notes.take(2));
         r.fact(
           ReadTool.getAvailability,
-          '${spec.areas.join(", ")}. Wash days ${draft.after.entries.where((e) => e.value.any((s) => s["role"] == "Shampoo")).map((e) => e.key).join(", ")}. Timings require approval.',
+          '${spec.areas.join(", ")}. ${spec.areas.contains("Hair") ? "Wash dates · ${draft.after.entries.where((e) => e.value.any((s) => s["role"] == "Shampoo")).map((e) => e.key).join(", ")}. " : ""}Timings require approval.',
         );
       } on StateError catch (e) {
         r.problem = e.message;

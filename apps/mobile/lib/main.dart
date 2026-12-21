@@ -17,6 +17,7 @@ import 'library.dart';
 import 'week.dart';
 import 'local_tools.dart';
 import 'lookup.dart';
+import 'calculations.dart';
 
 part 'week_ui.dart';
 part 'personalisation.dart';

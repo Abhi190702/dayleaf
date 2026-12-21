@@ -206,6 +206,10 @@ extension _Ask on _App {
   );
   void note(String q, String a, {List<int> sources = const []}) {
     composer.clear();
+    if (turns.lastOrNull?['calculation'] != true ||
+        turns.lastOrNull?['text'] != q) {
+      turns.clear();
+    }
     final t = thread();
     final messages = t['messages'] as List;
     if (messages.isEmpty) t['name'] = q.substring(0, math.min(q.length, 42));
@@ -308,6 +312,14 @@ extension _Ask on _App {
         q,
         'No verified live result. Prices on Shelf are historical entries. Public lookup covers selected reference topics, not live stock or prices.',
       );
+      return;
+    }
+    final calculation = calculate(q, turns);
+    if (calculation != null) {
+      turns
+        ..clear()
+        ..add({'role': 'user', 'text': q, 'tool': true, 'calculation': true});
+      note(q, calculation);
       return;
     }
     final missing = intent.groups.difference(allowedGroups);
@@ -438,7 +450,10 @@ extension _Ask on _App {
           }
           packet.add(fact);
         }
-        if (packet.isEmpty) return;
+        if (packet.isEmpty) {
+          answer['route'] = 'Checked locally · request too long for selection';
+          return;
+        }
         for (int attempt = 0; attempt < 2; attempt++) {
           var raw = '';
           await localQwen
@@ -504,7 +519,7 @@ extension _Ask on _App {
       }
       if (valid()) {
         answer['interrupted'] = false;
-        if (temporary == null) {
+        if (temporary == null && (!structured || answer['highlight'] != null)) {
           data['lastLocalAnswer'] = j.now().toIso8601String();
         }
       }
@@ -515,6 +530,7 @@ extension _Ask on _App {
         }
         if (structured) {
           answer['route'] = 'Offline guidance · Qwen unavailable';
+          answer['interrupted'] = false;
         } else {
           answer['error'] = qwenError(e is PlatformException ? e.code : null);
           answer['text'] = '';

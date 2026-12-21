@@ -40,6 +40,7 @@ String? suggestTopic(String question) {
       )
       .toList();
   if (found.length == 1) return found.single;
+  if (found.isNotEmpty) return null;
   if (text.contains('niacinamide')) return 'Niacinamide';
   if (text.contains('sunscreen')) return 'sun exposure';
   if (text.contains('scalp flakes')) return 'dandruff';

@@ -292,12 +292,13 @@ class WeekIntent {
   }
 }
 
-String binding(Journal j) => jsonEncode([
+String binding(Journal j, {bool ignorePreferences = false}) => jsonEncode([
   j.today,
   j.now().timeZoneName,
   j.now().timeZoneOffset.inMinutes,
   j.data['assistant']?['revision'],
-  for (final f in j.activePreferences) [f.row['id'], f.row['rev']],
+  if (!ignorePreferences)
+    for (final f in j.activePreferences) [f.row['id'], f.row['rev']],
   j.p,
   j.plans,
   j.events,
@@ -316,7 +317,19 @@ String binding(Journal j) => jsonEncode([
 ]);
 
 class WeekDraft {
-  WeekDraft._(this.owner, this.intent, this.base, this.until, this.key);
+  WeekDraft._(
+    this.owner,
+    this.intent,
+    this.base,
+    this.until,
+    this.key,
+    this.ignorePreferences,
+  );
+  final bool ignorePreferences;
+  bool matches(Journal j) =>
+      binding(j, ignorePreferences: ignorePreferences) == base;
+  Journal viewOf(Journal j) =>
+      Journal(j.data, clock: j.now)..suppressPreferences = ignorePreferences;
   final WeekIntent intent;
   final String owner, base, key;
   final DateTime until;
@@ -358,6 +371,7 @@ class WeekDraft {
       binding(j),
       j.now().add(const Duration(minutes: 15)),
       id(),
+      j.suppressPreferences,
     )..mealSlot = slot;
     for (int i = 0; i < 7; i++) {
       final date = day(offset(j.now(), i));
@@ -397,6 +411,7 @@ class WeekDraft {
       binding(j),
       j.now().add(const Duration(minutes: 15)),
       id(),
+      j.suppressPreferences,
     );
     if (spec.areas.isEmpty || !j.enabled.toSet().containsAll(spec.areas)) {
       throw StateError('Choose enabled care areas first.');
@@ -498,7 +513,7 @@ class WeekDraft {
   }
 
   void revise(Journal j, WeekOp op) {
-    if (binding(j) != base) throw StateError('Your records changed.');
+    if (!matches(j)) throw StateError('Your records changed.');
     _change(j, op);
     issues.clear();
     _validate(j);
@@ -653,7 +668,7 @@ class WeekDraft {
   RowData prepare(Journal j, String active, {bool reminders = false}) {
     if (owner != active ||
         !j.now().isBefore(until) ||
-        binding(j) != base ||
+        !matches(j) ||
         j.data['receipt']?['key'] == key) {
       throw StateError('This draft is stale. Review a new preview.');
     }

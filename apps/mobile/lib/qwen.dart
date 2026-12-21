@@ -9,7 +9,7 @@ class LocalStatus {
   bool get active => map['active'] == true;
   int get bytes => map['bytes'] ?? 0;
   int get free => map['free'] ?? 0;
-  int get required => map['required'] ?? QwenBridge.size + 160000000;
+  int get required => map['required'] ?? QwenBridge.size + 1120000000;
   String get details {
     final metrics = map['metrics'] as Map? ?? {};
     return [

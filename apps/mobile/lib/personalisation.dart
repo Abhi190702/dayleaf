@@ -393,6 +393,88 @@ extension _Personal on _App {
     }
   }
 
+  Widget localFit(PublicResult r) {
+    if (![
+      'niacinamide',
+      'nicotinamide',
+      'sun exposure',
+      'hair loss',
+      'dandruff',
+      'acne',
+    ].contains(norm(r.title))) {
+      return const SizedBox.shrink();
+    }
+    const groups = {'Shelf', 'Profile'};
+    if (!allowedGroups.containsAll(groups)) {
+      return TextButton(
+        onPressed: () async {
+          if (await confirm(
+                'Check fit on this phone?',
+                'Use your Shelf and Profile for related questions in this chat only. No more internet requests.',
+                yes: 'Allow for this chat',
+              ) &&
+              mounted &&
+              publicResult == r) {
+            localAccess.addAll(groups);
+            declined.removeAll(groups);
+            redraw();
+          }
+        },
+        child: const Text('Check against my shelf'),
+      );
+    }
+    final v = Journal(j.data, clock: j.now)
+      ..suppressPreferences = temporary != null || noHistory;
+    final label = norm(r.title);
+    final ingredient = label == 'nicotinamide' || label == 'niacinamide'
+        ? 'niacinamide'
+        : null;
+    final role = ingredient != null
+        ? null
+        : switch (label) {
+            'hair loss' || 'dandruff' => 'Shampoo',
+            'sun exposure' => 'Sunscreen',
+            _ => 'Cleanser',
+          };
+    final products = v.products.where((p) => role == null || p['role'] == role);
+    final ranked = v.rankOwned(
+      v.today,
+      role: role,
+      ingredient: ingredient,
+      budget: number(v.p['budget']),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        small,
+        Text(
+          'Checked on this phone · ${ingredient ?? role}',
+          style: t.textTheme.titleMedium,
+        ),
+        caption(
+          '${products.length} local entries checked against your labels, exclusions and budget. The public source has no information about these bottles.',
+        ),
+        if (ranked.isEmpty)
+          caption('No eligible reviewed match. Check the exact label.'),
+        for (final item in ranked.take(2))
+          tile(
+            titleOf(item),
+            [
+              if (ingredient != null) 'Listed on your label',
+              'Owned',
+              ...v.reasons(item),
+            ].join(' · '),
+            Icons.inventory_2_outlined,
+            () => productDetail(item),
+          ),
+        for (final p in products.where((p) => !ranked.contains(p)).take(2))
+          caption(
+            '${titleOf(p)} · ${v.fitIssue(p, v.today, ingredient: ingredient, budget: number(v.p['budget'])) ?? "Check label"}',
+          ),
+      ],
+    );
+  }
+
   Widget publicCard(PublicResult r) => panel([
     caption('Checked online · ${r.source}'),
     Text(r.title, style: t.textTheme.titleLarge),
@@ -408,6 +490,7 @@ extension _Personal on _App {
       onPressed: () => openSource(r.url),
       child: const Text('Open source'),
     ),
+    localFit(r),
     TextButton(
       onPressed: () {
         publicResult = null;

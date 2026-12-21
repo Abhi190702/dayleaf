@@ -10,6 +10,8 @@ Working from 9722fd7790422af17804ae216a03eba6ac5bb650 on codex/private-dayleaf-a
 
 Removed the alternate generation providers and gateway. The encrypted journal owns preference approval, chat retention and local access. No weight changes. The three failing regressions now pass alongside the original 45 tests. Live public XML and JSON lookups succeeded for four public terms on Windows. First synthetic decision run 965/1000. Corrected the fixture setup for same-role versus unrelated preferences and removed unintended unlocked morning steps in single-lock scenarios. Clarified the destination week for Sunday starts. Second run 1000/1000, including the now inspected holdout. These are scoped logic checks, not language model quality results. Android evidence is pending.
 
+The first isolated [signed build](https://github.com/Abhi190702/dayleaf/actions/runs/50804814001) passed ABI installs, Qwen conversation in airplane mode, scheduler checks, Android transfer and removal. The memory harness failed on the Ask accessibility label. Rerunning against the pinned archive with the tab annotation accepted. 58 Flutter checks now pass. Added local arithmetic, date-bound draft permission handling and public-to-local label comparison. A separate system instruction for selecting fact IDs passed three CPU repeats. This only measures reference validity and cannot establish free-form accuracy.
+
 ## Historical notes for earlier versions
 
 ## Qwen3 upgrade · 1.1.0+2 test candidate

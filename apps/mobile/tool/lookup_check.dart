@@ -18,6 +18,7 @@ Future<void> main() async {
         '${request.url.host} · 200 · ${result.title} · ${result.url} · ${clock.elapsedMilliseconds}ms · ${result.excerpt.length} characters',
       );
     } catch (e) {
+      exitCode = 1;
       stdout.writeln('${request.url.host} · $term · ${e.runtimeType}');
     }
     await Future<void>.delayed(const Duration(seconds: 2));

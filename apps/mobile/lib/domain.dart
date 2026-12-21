@@ -72,11 +72,7 @@ RowData fresh() => {
 };
 String norm(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
 String alias(String s) => canonical(s);
-Set<String> tokens(dynamic s) => '$s'
-    .split(RegExp('[,;\\n]+'))
-    .map(alias)
-    .where((e) => e.isNotEmpty)
-    .toSet();
+Set<String> tokens(dynamic s) => labelNames(s?.toString() ?? '');
 String labelMatch(RowData item, String needle) {
   if (item['differentFormula'] == true) return 'Different formulation';
   if (item['reviewed'] != true || item['incomplete'] == true) {
